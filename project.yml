@@ -1,0 +1,66 @@
+name: CursorDucker
+options:
+  bundleIdPrefix: com.cursorducker
+  deploymentTarget:
+    macOS: "13.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+
+packages:
+  CursorDuckerCore:
+    path: Packages/CursorDuckerCore
+
+targets:
+  CursorDucker:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - "**/*.md"
+    dependencies:
+      - package: CursorDuckerCore
+    settings:
+      base:
+        PRODUCT_NAME: CursorDucker
+        PRODUCT_BUNDLE_IDENTIFIER: com.cursorducker.app
+        INFOPLIST_FILE: App/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Resources/CursorDucker.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        ENABLE_APP_SANDBOX: YES
+        COMBINE_HIDPI_IMAGES: YES
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+
+  CursorDuckerAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: CursorDucker
+      - package: CursorDuckerCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cursorducker.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        CODE_SIGN_IDENTITY: "-"
+
+schemes:
+  CursorDucker:
+    build:
+      targets:
+        CursorDucker: all
+        CursorDuckerAppTests: [test]
+    test:
+      targets:
+        - CursorDuckerAppTests
