@@ -220,15 +220,14 @@ struct MenuBarPopoverView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            // Quick Fun Pointer Strip (crisp outline SF Symbols)
+            // Quick Fun Pointer Strip (crisp monochrome outline icons)
             HStack(spacing: 4) {
                 ForEach(FunPointerStyle.allCases) { style in
                     let isSelected = controller.settings.halo.funPointer == style
                     Button {
                         controller.updateSettings { $0.halo.funPointer = style }
                     } label: {
-                        Image(systemName: style.symbolName)
-                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                        FunPointerIconView(style: style, size: 15, lineWidth: isSelected ? 1.55 : 1.3)
                             .foregroundColor(isSelected ? .accentColor : .primary.opacity(0.78))
                             .frame(maxWidth: .infinity)
                             .frame(height: 26)
@@ -332,6 +331,17 @@ struct MenuBarPopoverView: View {
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundColor(.accentColor)
                     Text("Hold ⌘⇧ + move cursor to drag-size highlight")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.secondary)
+                }
+            }
+
+            if controller.settings.halo.holdFnControlForArrow {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.down.left")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundColor(.accentColor)
+                    Text("Hold Fn⌃ + move cursor to draw arrow")
                         .font(.system(size: 10.5))
                         .foregroundColor(.secondary)
                 }

@@ -147,6 +147,15 @@ final class OverlayIntegrationTests: XCTestCase {
         XCTAssertFalse(ModifierGestureMonitor.isPureCommandShift([.command, .shift, .control]))
     }
 
+    func testModifierGestureMonitorMatchesOnlyPureFnControl() {
+        XCTAssertTrue(ModifierGestureMonitor.isPureFnControl([.function, .control]))
+        XCTAssertFalse(ModifierGestureMonitor.isPureFnControl([.function]))
+        XCTAssertFalse(ModifierGestureMonitor.isPureFnControl([.control]))
+        XCTAssertFalse(ModifierGestureMonitor.isPureFnControl([.function, .control, .command]))
+        XCTAssertFalse(ModifierGestureMonitor.isPureFnControl([.function, .control, .option]))
+        XCTAssertFalse(ModifierGestureMonitor.isPureFnControl([.function, .control, .shift]))
+    }
+
     func testAnnotationKeyboardShortcutsDoNotBindDAndSwitchTrackpadModeWithM() throws {
         let canvas = AnnotationCanvasView(frame: CGRect(x: 0, y: 0, width: 1200, height: 800))
         canvas.isAnnotationActive = true

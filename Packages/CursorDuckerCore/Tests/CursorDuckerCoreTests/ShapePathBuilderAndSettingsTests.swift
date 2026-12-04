@@ -104,6 +104,28 @@ final class ShapePathBuilderAndSettingsTests: XCTestCase {
         XCTAssertEqual(funHalo.funPointerScale, HaloSettings.maxFunPointerScale, accuracy: 0.001)
     }
 
+    func testTaperedArrowPathsGeometryAndThreshold() {
+        // Too short (< 8pt) returns nil
+        XCTAssertNil(ShapePathBuilder.taperedArrowPaths(
+            from: CGPoint(x: 100, y: 100),
+            to: CGPoint(x: 105, y: 103)
+        ))
+
+        let start = CGPoint(x: 420, y: 380)
+        let end = CGPoint(x: 240, y: 180)
+        let arrow = ShapePathBuilder.taperedArrowPaths(from: start, to: end)
+        XCTAssertNotNil(arrow)
+        if let arrow {
+            let shaftBox = arrow.shaft.boundingBoxOfPath
+            let headBox = arrow.head.boundingBoxOfPath
+            XCTAssertFalse(shaftBox.isEmpty)
+            XCTAssertFalse(headBox.isEmpty)
+            XCTAssertLessThanOrEqual(shaftBox.minX, end.x + 0.5)
+            XCTAssertGreaterThanOrEqual(shaftBox.maxX, start.x - 0.5)
+            XCTAssertLessThanOrEqual(headBox.minY, end.y + 0.5)
+        }
+    }
+
     func testShortcutConflictDetection() {
         var shortcuts = ShortcutSettings()
         XCTAssertTrue(shortcuts.detectConflicts().isEmpty)

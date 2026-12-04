@@ -103,6 +103,28 @@ public struct HoldResizeGestureState: Equatable, Sendable {
     }
 }
 
+public struct HoldArrowGestureState: Equatable, Sendable {
+    public let displayID: UInt32
+    /// Tail origin in display-local coordinates where Fn+Control was pressed.
+    public let startLocalPoint: CGPoint
+    /// Live arrowhead tip following the cursor in display-local coordinates.
+    public var endLocalPoint: CGPoint
+    /// True once cursor has dragged far enough (`>= 8 pt`) to form a visible arrow.
+    public var isVisible: Bool
+
+    public init(
+        displayID: UInt32,
+        startLocalPoint: CGPoint,
+        endLocalPoint: CGPoint,
+        isVisible: Bool = false
+    ) {
+        self.displayID = displayID
+        self.startLocalPoint = startLocalPoint
+        self.endLocalPoint = endLocalPoint
+        self.isVisible = isVisible
+    }
+}
+
 public struct OverlayStateSnapshot: Equatable, Sendable {
     public var isHighlighterEnabled: Bool
     public var isSpotlightEnabled: Bool
@@ -114,13 +136,18 @@ public struct OverlayStateSnapshot: Equatable, Sendable {
     public var pointerLocalPoint: CGPoint?
     public var activeClickBursts: [ClickBurst]
     public var holdResizeGesture: HoldResizeGestureState?
+    public var holdArrowGesture: HoldArrowGestureState?
 
     public var isHoldResizeVisible: Bool {
         holdResizeGesture?.isVisible == true
     }
 
+    public var isHoldArrowVisible: Bool {
+        holdArrowGesture?.isVisible == true
+    }
+
     public var isAnyOverlayEnabled: Bool {
-        isHighlighterEnabled || isSpotlightEnabled || isMagnificationEnabled || isAnnotationEnabled || isHoldResizeVisible
+        isHighlighterEnabled || isSpotlightEnabled || isMagnificationEnabled || isAnnotationEnabled || isHoldResizeVisible || isHoldArrowVisible
     }
 
     public var shouldRegisterResizeShortcuts: Bool {
@@ -141,7 +168,8 @@ public struct OverlayStateSnapshot: Equatable, Sendable {
         activeDisplayID: UInt32? = nil,
         pointerLocalPoint: CGPoint? = nil,
         activeClickBursts: [ClickBurst] = [],
-        holdResizeGesture: HoldResizeGestureState? = nil
+        holdResizeGesture: HoldResizeGestureState? = nil,
+        holdArrowGesture: HoldArrowGestureState? = nil
     ) {
         self.isHighlighterEnabled = isHighlighterEnabled
         self.isSpotlightEnabled = isSpotlightEnabled
@@ -153,6 +181,7 @@ public struct OverlayStateSnapshot: Equatable, Sendable {
         self.pointerLocalPoint = pointerLocalPoint
         self.activeClickBursts = activeClickBursts
         self.holdResizeGesture = holdResizeGesture
+        self.holdArrowGesture = holdArrowGesture
     }
 }
 
@@ -168,7 +197,7 @@ public struct OverlayStateMachine: Sendable {
     }
 
     public func shouldMonitorMouseMovement(haloSettings: HaloSettings) -> Bool {
-        if snapshot.holdResizeGesture != nil {
+        if snapshot.holdResizeGesture != nil || snapshot.holdArrowGesture != nil {
             return true
         }
         if snapshot.isSpotlightEnabled || snapshot.isMagnificationEnabled {
@@ -188,7 +217,7 @@ public struct OverlayStateMachine: Sendable {
     }
 
     public func needsContinuousRefresh(now: TimeInterval, haloSettings: HaloSettings) -> Bool {
-        if snapshot.holdResizeGesture != nil {
+        if snapshot.holdResizeGesture != nil || snapshot.holdArrowGesture != nil {
             return true
         }
         if !snapshot.isAnyOverlayEnabled {
@@ -271,6 +300,58 @@ public struct OverlayStateMachine: Sendable {
     ) {
         guard snapshot.holdResizeGesture != nil else { return }
         snapshot.holdResizeGesture = nil
+
+        if let currentDisplayID, let currentLocalPoint {
+            snapshot.activeDisplayID = currentDisplayID
+            snapshot.pointerLocalPoint = currentLocalPoint
+        }
+
+        if snapshot.isHighlighterEnabled {
+            lastPointerMoveTime = now
+        } else {
+            snapshot.isHaloCurrentlyVisible = false
+        }
+    }
+
+    // MARK: - Hold Fn+Control Live Tapered Arrow Gesture
+
+    public static let arrowDragActivationDistance: CGFloat = 8.0
+
+    public mutating func beginHoldArrowGesture(
+        displayID: UInt32,
+        startLocalPoint: CGPoint
+    ) {
+        guard snapshot.holdArrowGesture == nil else { return }
+        snapshot.holdArrowGesture = HoldArrowGestureState(
+            displayID: displayID,
+            startLocalPoint: startLocalPoint,
+            endLocalPoint: startLocalPoint,
+            isVisible: false
+        )
+        snapshot.activeDisplayID = displayID
+        snapshot.pointerLocalPoint = startLocalPoint
+    }
+
+    public mutating func updateHoldArrowGesture(
+        cursorInAnchorDisplayLocalPoint cursorPoint: CGPoint
+    ) {
+        guard var gesture = snapshot.holdArrowGesture else { return }
+        gesture.endLocalPoint = cursorPoint
+        let distance = hypot(
+            cursorPoint.x - gesture.startLocalPoint.x,
+            cursorPoint.y - gesture.startLocalPoint.y
+        )
+        gesture.isVisible = distance >= Self.arrowDragActivationDistance
+        snapshot.holdArrowGesture = gesture
+    }
+
+    public mutating func endHoldArrowGesture(
+        currentDisplayID: UInt32?,
+        currentLocalPoint: CGPoint?,
+        now: TimeInterval
+    ) {
+        guard snapshot.holdArrowGesture != nil else { return }
+        snapshot.holdArrowGesture = nil
 
         if let currentDisplayID, let currentLocalPoint {
             snapshot.activeDisplayID = currentDisplayID
@@ -442,7 +523,7 @@ public struct OverlayStateMachine: Sendable {
         case .alwaysVisible:
             snapshot.isHaloCurrentlyVisible = true
         case .whileMoving:
-            if snapshot.holdResizeGesture != nil {
+            if snapshot.holdResizeGesture != nil || snapshot.holdArrowGesture != nil {
                 snapshot.isHaloCurrentlyVisible = true
             } else if let lastMove = lastPointerMoveTime, (now - lastMove) >= haloSettings.idleHideDelay {
                 snapshot.isHaloCurrentlyVisible = false

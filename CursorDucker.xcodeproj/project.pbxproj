@@ -18,6 +18,7 @@
 		20A887E2DBE10BFEFC8536D1 /* ScreenshotExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ABF5335A133084F9999FD6D /* ScreenshotExporter.swift */; };
 		2D83A89EC46783849710E307 /* HotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A269F0B0AE5A2256DF407F0 /* HotKeyManager.swift */; };
 		39ED5735A9392F3C86477901 /* CursorDuckerCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1EF073C7FD47D4AAE91C5266 /* CursorDuckerCore */; };
+		4327A07BFEA9B61924A76F27 /* FunPointerIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41D112A3B0B0E178C140B5BB /* FunPointerIconView.swift */; };
 		5EE6992CAEA176FB2377E908 /* AnnotationCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF23E2DD43CFA10F299FBDC9 /* AnnotationCanvasView.swift */; };
 		61D5F683D3CF946E869A5E8D /* ScreenCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A8ACB56A1863FC8A324140C /* ScreenCaptureService.swift */; };
 		6AF8DCA5A564C5C750EBA6B3 /* CursorDuckerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DA47C89C704EE1798B0216 /* CursorDuckerApp.swift */; };
@@ -60,6 +61,7 @@
 		2D5541EDDB0935DDC40921FD /* FunPointerRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunPointerRenderer.swift; sourceTree = "<group>"; };
 		2DDA4D72D649162EB9F11870 /* ModifierGestureMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifierGestureMonitor.swift; sourceTree = "<group>"; };
 		411063BB9B41660764833924 /* AnnotationRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationRenderer.swift; sourceTree = "<group>"; };
+		41D112A3B0B0E178C140B5BB /* FunPointerIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunPointerIconView.swift; sourceTree = "<group>"; };
 		41DCFD1D2E57AECFDB5886D9 /* PointerEventMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointerEventMonitor.swift; sourceTree = "<group>"; };
 		4E9F2B364972EA6A1A4D5EAA /* CursorDucker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CursorDucker.entitlements; sourceTree = "<group>"; };
 		56D8F954C8391DE8D403C91B /* AnnotationSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationSessionController.swift; sourceTree = "<group>"; };
@@ -176,6 +178,7 @@
 		42E039032B3E561FC6352082 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				41D112A3B0B0E178C140B5BB /* FunPointerIconView.swift */,
 				799A449A211DF96D2DED1191 /* HaloPreviewView.swift */,
 				967CF5D52073A3F4A3F3F7AC /* MenuBarPopoverView.swift */,
 				5DF440889F7EE9178BDDC2B7 /* ScreenSharingGuideView.swift */,
@@ -352,6 +355,7 @@
 				6AF8DCA5A564C5C750EBA6B3 /* CursorDuckerApp.swift in Sources */,
 				E2C06860D1D4FD4BDF2DBD4A /* DisplayOverlayCoordinator.swift in Sources */,
 				6EF4FBD925C1B7E5162004C3 /* DisplayRefreshDriver.swift in Sources */,
+				4327A07BFEA9B61924A76F27 /* FunPointerIconView.swift in Sources */,
 				006973E4BE1C564AF4641471 /* FunPointerRenderer.swift in Sources */,
 				F648CBAA616988236B8AB1D0 /* HaloPreviewView.swift in Sources */,
 				2D83A89EC46783849710E307 /* HotKeyManager.swift in Sources */,

@@ -149,6 +149,19 @@ public final class DisplayOverlayCoordinator {
             let isActiveDisplay = (slot.displayID == snapshot.activeDisplayID)
             let burstsForDisplay = snapshot.activeClickBursts.filter { $0.displayID == slot.displayID }
 
+            if let arrow = snapshot.holdArrowGesture, arrow.isVisible {
+                if slot.displayID == arrow.displayID {
+                    slot.haloView.renderLiveArrow(
+                        from: arrow.startLocalPoint,
+                        to: arrow.endLocalPoint,
+                        haloSettings: haloSettings
+                    )
+                } else {
+                    slot.haloView.clearAll()
+                }
+                continue
+            }
+
             if let gesture = snapshot.holdResizeGesture, gesture.isVisible {
                 if slot.displayID == gesture.displayID {
                     slot.haloView.renderLiveResize(

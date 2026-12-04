@@ -206,7 +206,7 @@ public enum FunPointerStyle: String, Codable, CaseIterable, Identifiable, Sendab
         case .catPaw: return "pawprint"
         case .laserWand: return "scope"
         case .rocket: return "paperplane"
-        case .customEmoji: return "face.smiling"
+        case .customEmoji: return "bird"
         }
     }
 
@@ -219,7 +219,7 @@ public enum FunPointerStyle: String, Codable, CaseIterable, Identifiable, Sendab
         case .catPaw: return "🐾"
         case .laserWand: return "🔴"
         case .rocket: return "🚀"
-        case .customEmoji: return "✨"
+        case .customEmoji: return "🦆"
         }
     }
 
@@ -262,6 +262,7 @@ public struct HaloSettings: Codable, Equatable, Sendable {
     public var animateClickFeedback: Bool
     public var useStationaryClickIndicator: Bool
     public var holdCommandShiftToHighlight: Bool
+    public var holdFnControlForArrow: Bool
     public var funPointer: FunPointerStyle
     public var funPointerScale: CGFloat
     public var showPointerStick: Bool
@@ -286,6 +287,7 @@ public struct HaloSettings: Codable, Equatable, Sendable {
         animateClickFeedback: Bool = true,
         useStationaryClickIndicator: Bool = false,
         holdCommandShiftToHighlight: Bool = true,
+        holdFnControlForArrow: Bool = true,
         funPointer: FunPointerStyle = .none,
         funPointerScale: CGFloat = 1.0,
         showPointerStick: Bool = true,
@@ -309,6 +311,7 @@ public struct HaloSettings: Codable, Equatable, Sendable {
         self.animateClickFeedback = animateClickFeedback
         self.useStationaryClickIndicator = useStationaryClickIndicator
         self.holdCommandShiftToHighlight = holdCommandShiftToHighlight
+        self.holdFnControlForArrow = holdFnControlForArrow
         self.funPointer = funPointer
         self.funPointerScale = Self.clampFunPointerScale(funPointerScale)
         self.showPointerStick = showPointerStick
@@ -335,6 +338,7 @@ public struct HaloSettings: Codable, Equatable, Sendable {
         let animateClickFeedback = try c.decodeIfPresent(Bool.self, forKey: .animateClickFeedback) ?? true
         let useStationaryClickIndicator = try c.decodeIfPresent(Bool.self, forKey: .useStationaryClickIndicator) ?? false
         let holdCommandShiftToHighlight = try c.decodeIfPresent(Bool.self, forKey: .holdCommandShiftToHighlight) ?? true
+        let holdFnControlForArrow = try c.decodeIfPresent(Bool.self, forKey: .holdFnControlForArrow) ?? true
         let funPointer = try c.decodeIfPresent(FunPointerStyle.self, forKey: .funPointer) ?? .none
         let funPointerScale = try c.decodeIfPresent(CGFloat.self, forKey: .funPointerScale) ?? 1.0
         let showPointerStick = try c.decodeIfPresent(Bool.self, forKey: .showPointerStick) ?? true
@@ -359,6 +363,7 @@ public struct HaloSettings: Codable, Equatable, Sendable {
             animateClickFeedback: animateClickFeedback,
             useStationaryClickIndicator: useStationaryClickIndicator,
             holdCommandShiftToHighlight: holdCommandShiftToHighlight,
+            holdFnControlForArrow: holdFnControlForArrow,
             funPointer: funPointer,
             funPointerScale: funPointerScale,
             showPointerStick: showPointerStick,

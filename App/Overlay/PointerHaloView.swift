@@ -194,6 +194,82 @@ public final class PointerHaloView: NSView {
         liveStrokeLayer.strokeColor = haloSettings.color.cgColor
     }
 
+    /// Zero-allocation 120 Hz vector rendering for the live `Fn + ⌃` tapered presenter callout arrow.
+    public func renderLiveArrow(
+        from startPoint: CGPoint,
+        to endPoint: CGPoint,
+        haloSettings: HaloSettings
+    ) {
+        let scale = window?.backingScaleFactor ?? 2.0
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        lastVisibleState = false
+        haloSpriteLayer.removeAllAnimations()
+        haloSpriteLayer.isHidden = true
+        haloSpriteLayer.opacity = 0
+        funPointerLayer.removeAllAnimations()
+        funPointerLayer.isHidden = true
+        funPointerLayer.opacity = 0
+
+        let alignedStart = CGPoint(
+            x: DisplayGeometry.pixelAligned(startPoint.x, scale: scale),
+            y: DisplayGeometry.pixelAligned(startPoint.y, scale: scale)
+        )
+        let alignedEnd = CGPoint(
+            x: DisplayGeometry.pixelAligned(endPoint.x, scale: scale),
+            y: DisplayGeometry.pixelAligned(endPoint.y, scale: scale)
+        )
+
+        guard let arrow = ShapePathBuilder.taperedArrowPaths(from: alignedStart, to: alignedEnd) else {
+            liveResizeContainerLayer.isHidden = true
+            return
+        }
+
+        let strokePath = CGMutablePath()
+        strokePath.addPath(arrow.shaft)
+        strokePath.addPath(arrow.head)
+
+        liveResizeContainerLayer.isHidden = false
+        liveResizeContainerLayer.frame = bounds
+        liveResizeContainerLayer.opacity = Float(haloSettings.opacity)
+
+        // Subtle translucent interior wash keeps underlying slides/code legible while making the tapered shaft pop
+        let fillAlpha = max(haloSettings.innerFillOpacity, 0.14)
+        liveFillLayer.isHidden = false
+        liveFillLayer.path = arrow.shaft
+        liveFillLayer.fillColor = haloSettings.color.withAlpha(fillAlpha).cgColor
+
+        let strokeWidth = max(haloSettings.outlineThickness, 3.5)
+
+        if haloSettings.contrastRim {
+            liveContrastLayer.isHidden = false
+            liveContrastLayer.path = strokePath
+            liveContrastLayer.lineWidth = strokeWidth + 2.4
+            liveContrastLayer.strokeColor = CGColor(red: 0, green: 0, blue: 0, alpha: 0.30)
+        } else {
+            liveContrastLayer.isHidden = true
+            liveContrastLayer.path = nil
+        }
+
+        if haloSettings.glowRadius > 0.5 {
+            liveGlowLayer.isHidden = false
+            liveGlowLayer.path = strokePath
+            liveGlowLayer.lineWidth = strokeWidth + min(haloSettings.glowRadius * 0.85, 11.0)
+            liveGlowLayer.strokeColor = haloSettings.color.withAlpha(0.24).cgColor
+        } else {
+            liveGlowLayer.isHidden = true
+            liveGlowLayer.path = nil
+        }
+
+        liveStrokeLayer.isHidden = false
+        liveStrokeLayer.path = strokePath
+        liveStrokeLayer.lineWidth = strokeWidth
+        liveStrokeLayer.strokeColor = haloSettings.color.cgColor
+    }
+
     public func render(
         haloVisible: Bool,
         pointerPoint: CGPoint?,

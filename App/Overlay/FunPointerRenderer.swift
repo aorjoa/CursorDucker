@@ -65,10 +65,7 @@ public enum FunPointerRenderer {
         case .none:
             break
         case .handStick:
-            if showStick {
-                drawPresenterStick(in: ctx, start: CGPoint(x: 53, y: 105), end: CGPoint(x: 118, y: 18), cuffColor: accentColor)
-            }
-            drawPointingHand(in: ctx, tip: baseTip, cuffColor: accentColor)
+            drawPointingHand(in: ctx, tip: baseTip, cuffColor: accentColor, showStick: showStick)
 
         case .rubberDuck:
             if showStick {
@@ -80,10 +77,7 @@ public enum FunPointerRenderer {
             drawMagicWand(in: ctx, starCenter: baseTip, accentColor: accentColor)
 
         case .catPaw:
-            if showStick {
-                drawPresenterStick(in: ctx, start: CGPoint(x: 58, y: 118), end: CGPoint(x: 120, y: 18), cuffColor: RGBAColor(red: 0.98, green: 0.62, blue: 0.72))
-            }
-            drawCatPaw(in: ctx, tip: baseTip)
+            drawCatPaw(in: ctx, tip: baseTip, showStick: showStick)
 
         case .laserWand:
             drawLaserStick(in: ctx, tip: baseTip, laserColor: accentColor)
@@ -171,13 +165,23 @@ public enum FunPointerRenderer {
 
     // MARK: - 1. Pointing Hand (Inspired by User's Sketch)
 
-    private static func drawPointingHand(in ctx: CGContext, tip: CGPoint, cuffColor: RGBAColor) {
+    private static func drawPointingHand(in ctx: CGContext, tip: CGPoint, cuffColor: RGBAColor, showStick: Bool) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
 
-        // Tilt ~18 degrees counterclockwise so finger points cleanly at `tip`
+        // Tilt ~18 degrees counterclockwise so finger, cuff, and stick share one exact collinear axis
         ctx.translateBy(x: tip.x, y: tip.y)
         ctx.rotate(by: 0.30)
+
+        if showStick {
+            // Centered dead-middle on the cuff (`x = 0.5`, `y = -50.5`) extending straight down the hand axis
+            drawPresenterStick(
+                in: ctx,
+                start: CGPoint(x: 0.5, y: -50.5),
+                end: CGPoint(x: 0.5, y: -138),
+                cuffColor: cuffColor
+            )
+        }
 
         let ink = CGColor(red: 0.11, green: 0.12, blue: 0.15, alpha: 1.0)
         let gloveWhite = CGColor(red: 0.99, green: 0.99, blue: 1.0, alpha: 1.0)
@@ -387,12 +391,21 @@ public enum FunPointerRenderer {
 
     // MARK: - 4. Cute Cat Paw
 
-    private static func drawCatPaw(in ctx: CGContext, tip: CGPoint) {
+    private static func drawCatPaw(in ctx: CGContext, tip: CGPoint, showStick: Bool) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
 
         ctx.translateBy(x: tip.x + 12, y: tip.y - 22)
         ctx.rotate(by: 0.34)
+
+        if showStick {
+            drawPresenterStick(
+                in: ctx,
+                start: CGPoint(x: 0, y: -18),
+                end: CGPoint(x: 0, y: -115),
+                cuffColor: RGBAColor(red: 0.98, green: 0.62, blue: 0.72)
+            )
+        }
 
         let ink = CGColor(red: 0.16, green: 0.14, blue: 0.16, alpha: 1.0)
         let fur = CGColor(red: 0.99, green: 0.97, blue: 0.95, alpha: 1.0)

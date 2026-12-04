@@ -1,8 +1,9 @@
 import AppKit
 
-/// Detects press-and-hold of `⌘ + ⇧` globally across all apps inside App Sandbox with zero
-/// Accessibility or Input Monitoring permissions. Combines `.flagsChanged` monitors with a
-/// lightweight `NSEvent.modifierFlags` poll so press and release are caught even when stationary.
+/// Detects press-and-hold of `⌘ + ⇧` (drag-to-highlight) and `Fn + ⌃` (live callout arrow)
+/// globally across all apps inside App Sandbox with zero Accessibility or Input Monitoring permissions.
+/// Combines `.flagsChanged` monitors with a lightweight `NSEvent.modifierFlags` poll so press and
+/// release are caught even when stationary.
 @MainActor
 public final class ModifierGestureMonitor {
     private nonisolated(unsafe) var globalFlagsMonitor: Any?
@@ -11,7 +12,9 @@ public final class ModifierGestureMonitor {
 
     public private(set) var isEnabled: Bool = false
     public private(set) var isCommandShiftHeld: Bool = false
+    public private(set) var isFnControlHeld: Bool = false
     public var onCommandShiftChanged: ((Bool) -> Void)?
+    public var onFnControlChanged: ((Bool) -> Void)?
 
     public init() {}
 
@@ -34,15 +37,28 @@ public final class ModifierGestureMonitor {
     /// Evaluates current modifier flags immediately (can be called from mouse/VSync callbacks for 0 ms latency).
     public func evaluateFlags(_ rawFlags: NSEvent.ModifierFlags = NSEvent.modifierFlags) {
         guard isEnabled else { return }
-        let matched = Self.isPureCommandShift(rawFlags)
-        guard matched != isCommandShiftHeld else { return }
-        isCommandShiftHeld = matched
-        onCommandShiftChanged?(matched)
+
+        let matchedCmdShift = Self.isPureCommandShift(rawFlags)
+        if matchedCmdShift != isCommandShiftHeld {
+            isCommandShiftHeld = matchedCmdShift
+            onCommandShiftChanged?(matchedCmdShift)
+        }
+
+        let matchedFnControl = Self.isPureFnControl(rawFlags)
+        if matchedFnControl != isFnControlHeld {
+            isFnControlHeld = matchedFnControl
+            onFnControlChanged?(matchedFnControl)
+        }
     }
 
     public static func isPureCommandShift(_ flags: NSEvent.ModifierFlags) -> Bool {
         let relevant = flags.intersection([.command, .shift, .option, .control])
         return relevant == [.command, .shift]
+    }
+
+    public static func isPureFnControl(_ flags: NSEvent.ModifierFlags) -> Bool {
+        let relevant = flags.intersection([.function, .control, .command, .option, .shift])
+        return relevant == [.function, .control]
     }
 
     private func start() {
@@ -80,6 +96,10 @@ public final class ModifierGestureMonitor {
         if isCommandShiftHeld {
             isCommandShiftHeld = false
             onCommandShiftChanged?(false)
+        }
+        if isFnControlHeld {
+            isFnControlHeld = false
+            onFnControlChanged?(false)
         }
     }
 

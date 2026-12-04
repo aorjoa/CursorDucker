@@ -309,6 +309,10 @@ public final class AppController: ObservableObject {
             self?.handleCommandShiftHoldChanged(isHeld)
         }
 
+        modifierGestureMonitor.onFnControlChanged = { [weak self] isHeld in
+            self?.handleFnControlHoldChanged(isHeld)
+        }
+
         overlayCoordinator.onSlotsChanged = { [weak self] in
             guard let self else { return }
             self.overlayCoordinator.ensurePanelsVisibleForActiveSpace(
@@ -350,6 +354,35 @@ public final class AppController: ObservableObject {
         }
     }
 
+    private func handleFnControlHoldChanged(_ isHeld: Bool) {
+        let now = Date.timeIntervalSinceReferenceDate
+        let globalPoint = NSEvent.mouseLocation
+
+        if isHeld {
+            guard settings.halo.holdFnControlForArrow, !stateMachine.snapshot.isAnnotationEnabled else {
+                return
+            }
+            guard let (display, localPoint) = overlayCoordinator.resolve(globalPoint: globalPoint) else {
+                return
+            }
+            stateMachine.beginHoldArrowGesture(
+                displayID: display.id,
+                startLocalPoint: localPoint
+            )
+            ensureRefreshDriverState(now: now, activeDisplayID: display.id)
+            renderMotionFrame(now: now)
+        } else {
+            let resolved = overlayCoordinator.resolve(globalPoint: globalPoint)
+            stateMachine.endHoldArrowGesture(
+                currentDisplayID: resolved?.0.id,
+                currentLocalPoint: resolved?.1,
+                now: now
+            )
+            ensureRefreshDriverState(now: now, activeDisplayID: stateMachine.snapshot.activeDisplayID)
+            renderMotionFrame(now: now)
+        }
+    }
+
     private func handleShortcutAction(_ action: ShortcutAction) {
         switch action {
         case .toggleHighlighter: toggleHighlighter()
@@ -369,6 +402,17 @@ public final class AppController: ObservableObject {
     private func handlePointerMove(globalPoint: CGPoint) {
         modifierGestureMonitor.evaluateFlags(NSEvent.modifierFlags)
         let now = Date.timeIntervalSinceReferenceDate
+
+        if let arrow = stateMachine.snapshot.holdArrowGesture,
+           let anchorSlot = overlayCoordinator.slot(for: arrow.displayID) {
+            let localInAnchor = DisplayGeometry.localPoint(fromGlobal: globalPoint, in: anchorSlot.descriptor)
+            stateMachine.updateHoldArrowGesture(cursorInAnchorDisplayLocalPoint: localInAnchor)
+            ensureRefreshDriverState(now: now, activeDisplayID: arrow.displayID)
+            if !refreshDriver.isRunning {
+                renderMotionFrame(now: now)
+            }
+            return
+        }
 
         if let gesture = stateMachine.snapshot.holdResizeGesture,
            let anchorSlot = overlayCoordinator.slot(for: gesture.displayID) {
@@ -431,7 +475,14 @@ public final class AppController: ObservableObject {
         let now = Date.timeIntervalSinceReferenceDate
         modifierGestureMonitor.evaluateFlags(NSEvent.modifierFlags)
 
-        if let gesture = stateMachine.snapshot.holdResizeGesture,
+        if let arrow = stateMachine.snapshot.holdArrowGesture,
+           let anchorSlot = overlayCoordinator.slot(for: arrow.displayID) {
+            let localInAnchor = DisplayGeometry.localPoint(
+                fromGlobal: NSEvent.mouseLocation,
+                in: anchorSlot.descriptor
+            )
+            stateMachine.updateHoldArrowGesture(cursorInAnchorDisplayLocalPoint: localInAnchor)
+        } else if let gesture = stateMachine.snapshot.holdResizeGesture,
            let anchorSlot = overlayCoordinator.slot(for: gesture.displayID) {
             let localInAnchor = DisplayGeometry.localPoint(
                 fromGlobal: NSEvent.mouseLocation,
@@ -483,7 +534,8 @@ public final class AppController: ObservableObject {
     }
 
     private func syncModifierGestureMonitor() {
-        let shouldEnable = settings.halo.holdCommandShiftToHighlight && !stateMachine.snapshot.isAnnotationEnabled
+        let anyModifierGestureEnabled = settings.halo.holdCommandShiftToHighlight || settings.halo.holdFnControlForArrow
+        let shouldEnable = anyModifierGestureEnabled && !stateMachine.snapshot.isAnnotationEnabled
         modifierGestureMonitor.setEnabled(shouldEnable)
     }
 

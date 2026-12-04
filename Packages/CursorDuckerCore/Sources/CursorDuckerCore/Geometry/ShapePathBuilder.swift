@@ -76,6 +76,50 @@ public enum ShapePathBuilder {
         }
     }
 
+    /// Builds a tapered callout arrow path (wide flat tail at `start`, tapering smoothly to a
+    /// sharp point at `end` with crisp chevron arrowhead barbs).
+    public static func taperedArrowPaths(
+        from start: CGPoint,
+        to end: CGPoint
+    ) -> (shaft: CGPath, head: CGPath)? {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        let length = hypot(dx, dy)
+        guard length >= 8.0 else { return nil }
+
+        let ux = dx / length
+        let uy = dy / length
+        let nx = -uy
+        let ny = ux
+
+        // Wide tail that tapers gracefully down to the tip
+        let tailHalfWidth = min(max(length * 0.085, 6.0), 16.0)
+        let shaft = CGMutablePath()
+        shaft.move(to: CGPoint(x: start.x + nx * tailHalfWidth, y: start.y + ny * tailHalfWidth))
+        shaft.addLine(to: CGPoint(x: start.x - nx * tailHalfWidth, y: start.y - ny * tailHalfWidth))
+        shaft.addLine(to: end)
+        shaft.closeSubpath()
+
+        // Crisp pointed chevron arrowhead barbs flaring back from `end`
+        let headLength = min(max(length * 0.16, 16.0), 34.0)
+        let angle = atan2(dy, dx)
+        let spread: CGFloat = .pi / 6.2
+        let leftBarb = CGPoint(
+            x: end.x - headLength * cos(angle - spread),
+            y: end.y - headLength * sin(angle - spread)
+        )
+        let rightBarb = CGPoint(
+            x: end.x - headLength * cos(angle + spread),
+            y: end.y - headLength * sin(angle + spread)
+        )
+        let head = CGMutablePath()
+        head.move(to: leftBarb)
+        head.addLine(to: end)
+        head.addLine(to: rightBarb)
+
+        return (shaft, head)
+    }
+
     /// Builds an even-odd path covering `bounds` with a clear cutout centered on `center`.
     public static func spotlightMaskPath(
         bounds: CGRect,

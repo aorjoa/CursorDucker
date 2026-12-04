@@ -231,10 +231,9 @@ struct SettingsView: View {
                                 controller.updateSettings { $0.halo.funPointer = style }
                             } label: {
                                 HStack(spacing: 5) {
-                                    Image(systemName: style.symbolName)
-                                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                                    FunPointerIconView(style: style, size: 15, lineWidth: selected ? 1.55 : 1.3)
                                         .foregroundColor(selected ? .accentColor : .primary.opacity(0.8))
-                                        .frame(width: 16, height: 16)
+                                        .frame(width: 17, height: 17)
                                     Text(style.displayName)
                                         .font(.system(size: 11, weight: .semibold))
                                         .foregroundColor(.primary)
@@ -288,7 +287,7 @@ struct SettingsView: View {
                                 Text("Emoji")
                                     .font(.caption.weight(.semibold))
                                     .foregroundColor(.secondary)
-                                ForEach(["🦆", "👆", "👉", "🪄", "🐾", "🔥", "⭐", "🎯", "⚡", "🐸"], id: \.self) { emoji in
+                                ForEach(["😊", "😎", "🔥", "⭐", "🎯", "⚡", "👆", "🐾", "🐸", "🦆"], id: \.self) { emoji in
                                     let active = controller.settings.halo.customPointerEmoji == emoji
                                     Button(emoji) {
                                         controller.updateSettings { $0.halo.customPointerEmoji = emoji }
@@ -396,6 +395,11 @@ struct SettingsView: View {
                     Toggle("Hold ⌘ + ⇧ and move cursor to anchor & drag-resize highlight", isOn: Binding(
                         get: { controller.settings.halo.holdCommandShiftToHighlight },
                         set: { val in controller.updateSettings { $0.halo.holdCommandShiftToHighlight = val } }
+                    ))
+
+                    Toggle("Hold Fn + ⌃ and move cursor to draw a live callout arrow", isOn: Binding(
+                        get: { controller.settings.halo.holdFnControlForArrow },
+                        set: { val in controller.updateSettings { $0.halo.holdFnControlForArrow = val } }
                     ))
 
                     if controller.settings.halo.visibilityMode == .whileMoving {

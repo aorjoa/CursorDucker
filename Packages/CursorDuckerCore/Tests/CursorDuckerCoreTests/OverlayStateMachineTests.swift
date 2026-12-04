@@ -173,4 +173,33 @@ final class OverlayStateMachineTests: XCTestCase {
         XCTAssertNil(sm.snapshot.holdResizeGesture)
         XCTAssertFalse(sm.snapshot.isAnyOverlayEnabled)
     }
+
+    func testHoldFnControlArrowGestureAnchorsTailAndDrawsToCursor() {
+        var sm = OverlayStateMachine()
+        let start = CGPoint(x: 500, y: 400)
+
+        // Pressing Fn+Control begins arrow gesture without flashing until cursor drags >= 8pt
+        sm.beginHoldArrowGesture(displayID: 1, startLocalPoint: start)
+        XCTAssertNotNil(sm.snapshot.holdArrowGesture)
+        XCTAssertFalse(sm.snapshot.isHoldArrowVisible)
+        XCTAssertFalse(sm.snapshot.isAnyOverlayEnabled)
+        XCTAssertTrue(sm.needsContinuousRefresh(now: 1.0, haloSettings: HaloSettings()))
+
+        // Small jitter (< 8pt) keeps arrow hidden
+        sm.updateHoldArrowGesture(cursorInAnchorDisplayLocalPoint: CGPoint(x: 504, y: 403))
+        XCTAssertFalse(sm.snapshot.isHoldArrowVisible)
+
+        // Dragging further shows the arrow pointing from start to cursor
+        let end = CGPoint(x: 320, y: 210)
+        sm.updateHoldArrowGesture(cursorInAnchorDisplayLocalPoint: end)
+        XCTAssertTrue(sm.snapshot.isHoldArrowVisible)
+        XCTAssertTrue(sm.snapshot.isAnyOverlayEnabled)
+        XCTAssertEqual(sm.snapshot.holdArrowGesture?.startLocalPoint, start)
+        XCTAssertEqual(sm.snapshot.holdArrowGesture?.endLocalPoint, end)
+
+        // Releasing Fn+Control while Highlighter was OFF returns cleanly to idle
+        sm.endHoldArrowGesture(currentDisplayID: 1, currentLocalPoint: end, now: 2.0)
+        XCTAssertNil(sm.snapshot.holdArrowGesture)
+        XCTAssertFalse(sm.snapshot.isAnyOverlayEnabled)
+    }
 }
