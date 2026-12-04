@@ -101,8 +101,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let hosting = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: hosting)
         window.title = "CursorDucker Settings"
-        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-        window.titlebarAppearsTransparent = false
+        window.styleMask = [.titled, .closable, .miniaturizable]
         window.center()
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
@@ -204,12 +203,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         controller.onToggleAnnotationHook = { [weak self, weak annotation] enabled in
+            if enabled {
+                self?.popover?.performClose(nil)
+            }
             let activeID = self?.controller.snapshot.activeDisplayID
             annotation?.setAnnotationEnabled(enabled, preferredDisplayID: activeID)
         }
 
-        controller.onToggleWhiteboardHook = { [weak self, weak annotation] _ in
+        controller.onToggleWhiteboardHook = { [weak self, weak annotation] enabled in
             guard let self else { return }
+            if enabled {
+                self.popover?.performClose(nil)
+            }
             annotation?.syncSettings(self.controller.settings, snapshot: self.controller.snapshot)
         }
 

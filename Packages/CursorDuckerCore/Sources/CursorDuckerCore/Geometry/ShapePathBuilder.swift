@@ -109,6 +109,25 @@ public enum ShapePathBuilder {
         }
     }
 
+    /// Computes a playful click-nod angle (in radians) for fun pointer sticks right after a click,
+    /// like tapping a teacher's pointer stick or bobbing the rubber duck. Returns 0 in Reduced Motion.
+    public static func clickNodAngleRadians(
+        sinceClickElapsed elapsed: TimeInterval,
+        reducedMotion: Bool
+    ) -> CGFloat {
+        guard !reducedMotion, elapsed >= 0, elapsed < 0.26 else { return 0 }
+        let t = elapsed / 0.26
+        let maxAngle: CGFloat = 0.24 // ~13.7 degrees
+        if t < 0.30 {
+            let u = t / 0.30
+            return maxAngle * CGFloat(sin(u * .pi / 2.0))
+        } else {
+            let u = (t - 0.30) / 0.70
+            let damped = exp(-4.2 * u) * cos(u * .pi * 1.6)
+            return maxAngle * CGFloat(damped)
+        }
+    }
+
     /// Returns ring specifications for click feedback at normalized animation progress `t` in `[0, 1]`.
     /// Primary clicks render 1 ring; secondary clicks render 2 concentric rings so they remain
     /// distinguishable even without color (grayscale / color-vision deficiency).

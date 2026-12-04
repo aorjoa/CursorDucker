@@ -92,6 +92,16 @@ final class ShapePathBuilderAndSettingsTests: XCTestCase {
         XCTAssertEqual(settled, 1.0, accuracy: 0.001)
         let reduced = ShapePathBuilder.clickSqueezeScale(sinceClickElapsed: 0.06, reducedMotion: true)
         XCTAssertEqual(reduced, 1.0, accuracy: 0.001)
+
+        // Fun pointer click-nod rotates briefly on click and stays 0 in Reduced Motion
+        let nod = ShapePathBuilder.clickNodAngleRadians(sinceClickElapsed: 0.07, reducedMotion: false)
+        XCTAssertGreaterThan(nod, 0.1)
+        XCTAssertEqual(ShapePathBuilder.clickNodAngleRadians(sinceClickElapsed: 0.07, reducedMotion: true), 0, accuracy: 0.0001)
+
+        // FunPointerStyle round-trip & scale clamping
+        let funHalo = HaloSettings(funPointer: .rubberDuck, funPointerScale: 5.0, showPointerStick: true, customPointerEmoji: "🦆")
+        XCTAssertEqual(funHalo.funPointer, .rubberDuck)
+        XCTAssertEqual(funHalo.funPointerScale, HaloSettings.maxFunPointerScale, accuracy: 0.001)
     }
 
     func testShortcutConflictDetection() {

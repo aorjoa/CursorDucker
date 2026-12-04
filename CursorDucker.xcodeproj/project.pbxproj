@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		006973E4BE1C564AF4641471 /* FunPointerRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D5541EDDB0935DDC40921FD /* FunPointerRenderer.swift */; };
 		049BE47B87EF2446B733AF6E /* ScreenSharingGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF440889F7EE9178BDDC2B7 /* ScreenSharingGuideView.swift */; };
 		09665D0434A44ABB144776E4 /* CursorDuckerCore in Frameworks */ = {isa = PBXBuildFile; productRef = EC5B174284DAE30FE6BEB377 /* CursorDuckerCore */; };
 		09A3102A675D3C68711E0123 /* PointerEventMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DCFD1D2E57AECFDB5886D9 /* PointerEventMonitor.swift */; };
@@ -56,6 +57,7 @@
 		1BB651D77DB75AE610628E56 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		22C30581764AB543F7FA98C2 /* OverlayIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayIntegrationTests.swift; sourceTree = "<group>"; };
 		2A269F0B0AE5A2256DF407F0 /* HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyManager.swift; sourceTree = "<group>"; };
+		2D5541EDDB0935DDC40921FD /* FunPointerRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunPointerRenderer.swift; sourceTree = "<group>"; };
 		2DDA4D72D649162EB9F11870 /* ModifierGestureMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifierGestureMonitor.swift; sourceTree = "<group>"; };
 		411063BB9B41660764833924 /* AnnotationRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationRenderer.swift; sourceTree = "<group>"; };
 		41DCFD1D2E57AECFDB5886D9 /* PointerEventMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointerEventMonitor.swift; sourceTree = "<group>"; };
@@ -217,6 +219,7 @@
 			children = (
 				F64733F7DC6F24C23C4F286F /* DisplayOverlayCoordinator.swift */,
 				6F0C0CA036102478A5E33A6B /* DisplayRefreshDriver.swift */,
+				2D5541EDDB0935DDC40921FD /* FunPointerRenderer.swift */,
 				C841F4A95B9CAF7EF98C02CE /* OverlayPanel.swift */,
 				82BC3E7F277AA9D545463EFE /* PointerHaloView.swift */,
 			);
@@ -349,6 +352,7 @@
 				6AF8DCA5A564C5C750EBA6B3 /* CursorDuckerApp.swift in Sources */,
 				E2C06860D1D4FD4BDF2DBD4A /* DisplayOverlayCoordinator.swift in Sources */,
 				6EF4FBD925C1B7E5162004C3 /* DisplayRefreshDriver.swift in Sources */,
+				006973E4BE1C564AF4641471 /* FunPointerRenderer.swift in Sources */,
 				F648CBAA616988236B8AB1D0 /* HaloPreviewView.swift in Sources */,
 				2D83A89EC46783849710E307 /* HotKeyManager.swift in Sources */,
 				13B9D8992BEDCAD331B56106 /* MagnificationController.swift in Sources */,

@@ -197,4 +197,50 @@ public enum ShapeConstraint {
         let signedY: CGFloat = dy >= 0 ? side : -side
         return CGRect(x: start.x, y: start.y, width: signedX, height: signedY).standardized
     }
+
+    /// Computes the focused screen region rectangle for Trackpad Tablet mode, matching the
+    /// physical trackpad's aspect ratio (~1.6:1) and clamped cleanly inside `bounds`.
+    public static func tabletRegionRect(
+        in bounds: CGRect,
+        center: CGPoint? = nil,
+        scale: CGFloat = 0.45,
+        aspectRatio: CGFloat = 1.6,
+        margin: CGFloat = 24
+    ) -> CGRect {
+        let clampedScale = min(max(scale, 0.25), 0.85)
+        let maxW = max(bounds.width - margin * 2, 120)
+        let maxH = max(bounds.height - margin * 2, 80)
+
+        var width = min(bounds.width * clampedScale, maxW)
+        var height = width / max(aspectRatio, 0.5)
+        if height > maxH {
+            height = maxH
+            width = min(height * aspectRatio, maxW)
+        }
+
+        let targetCenter = center ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        let rawX = targetCenter.x - width / 2.0
+        let rawY = targetCenter.y - height / 2.0
+        let clampedX = min(max(rawX, bounds.minX + margin), max(bounds.minX + margin, bounds.maxX - margin - width))
+        let clampedY = min(max(rawY, bounds.minY + margin), max(bounds.minY + margin, bounds.maxY - margin - height))
+        return CGRect(x: clampedX, y: clampedY, width: width, height: height)
+    }
+
+    /// Maps a normalized MacBook/Magic Trackpad touch coordinate (`0...1` in both axes,
+    /// bottom-left origin) into `targetRect` with an optional safe edge margin so edges
+    /// are effortlessly reachable without bumping into the physical trackpad bezel.
+    public static func tabletSurfacePoint(
+        normalizedTouch: CGPoint,
+        in targetRect: CGRect,
+        edgeInsetRatio: CGFloat = 0.04
+    ) -> CGPoint {
+        let inset = min(max(edgeInsetRatio, 0), 0.2)
+        let span = max(1.0 - inset * 2.0, 0.1)
+        let normX = min(max((normalizedTouch.x - inset) / span, 0.0), 1.0)
+        let normY = min(max((normalizedTouch.y - inset) / span, 0.0), 1.0)
+        return CGPoint(
+            x: targetRect.minX + normX * targetRect.width,
+            y: targetRect.minY + normY * targetRect.height
+        )
+    }
 }

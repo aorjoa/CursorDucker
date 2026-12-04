@@ -172,6 +172,67 @@ public struct HaloPreset: Identifiable, Equatable, Sendable {
     ]
 }
 
+public enum FunPointerStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+    case none
+    case handStick
+    case rubberDuck
+    case magicWand
+    case catPaw
+    case laserWand
+    case rocket
+    case customEmoji
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .none: return "Halo Only"
+        case .handStick: return "Pointer Hand"
+        case .rubberDuck: return "Rubber Duck"
+        case .magicWand: return "Magic Wand"
+        case .catPaw: return "Cat Paw"
+        case .laserWand: return "Laser Stick"
+        case .rocket: return "Rocket"
+        case .customEmoji: return "Emoji"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .none: return "circle.dashed"
+        case .handStick: return "hand.point.up"
+        case .rubberDuck: return "bird"
+        case .magicWand: return "wand.and.stars"
+        case .catPaw: return "pawprint"
+        case .laserWand: return "scope"
+        case .rocket: return "paperplane"
+        case .customEmoji: return "face.smiling"
+        }
+    }
+
+    public var badgeGlyph: String {
+        switch self {
+        case .none: return "◯"
+        case .handStick: return "👆"
+        case .rubberDuck: return "🦆"
+        case .magicWand: return "🪄"
+        case .catPaw: return "🐾"
+        case .laserWand: return "🔴"
+        case .rocket: return "🚀"
+        case .customEmoji: return "✨"
+        }
+    }
+
+    public var supportsStickToggle: Bool {
+        switch self {
+        case .handStick, .rubberDuck, .catPaw, .customEmoji:
+            return true
+        case .none, .magicWand, .laserWand, .rocket:
+            return false
+        }
+    }
+}
+
 public struct HaloSettings: Codable, Equatable, Sendable {
     public static let minDiameter: CGFloat = 16
     public static let maxDiameter: CGFloat = 480
@@ -179,6 +240,8 @@ public struct HaloSettings: Codable, Equatable, Sendable {
     public static let resizeStep: CGFloat = 8
     public static let minOutlineThickness: CGFloat = 1
     public static let maxOutlineThickness: CGFloat = 16
+    public static let minFunPointerScale: CGFloat = 0.5
+    public static let maxFunPointerScale: CGFloat = 2.2
     public static let minIdleDelay: TimeInterval = 0.2
     public static let maxIdleDelay: TimeInterval = 10.0
 
@@ -199,6 +262,11 @@ public struct HaloSettings: Codable, Equatable, Sendable {
     public var animateClickFeedback: Bool
     public var useStationaryClickIndicator: Bool
     public var holdCommandShiftToHighlight: Bool
+    public var funPointer: FunPointerStyle
+    public var funPointerScale: CGFloat
+    public var showPointerStick: Bool
+    public var showHaloWithFunPointer: Bool
+    public var customPointerEmoji: String
 
     public init(
         shape: HaloShape = .circle,
@@ -217,7 +285,12 @@ public struct HaloSettings: Codable, Equatable, Sendable {
         secondaryClickColor: RGBAColor = .sky,
         animateClickFeedback: Bool = true,
         useStationaryClickIndicator: Bool = false,
-        holdCommandShiftToHighlight: Bool = true
+        holdCommandShiftToHighlight: Bool = true,
+        funPointer: FunPointerStyle = .none,
+        funPointerScale: CGFloat = 1.0,
+        showPointerStick: Bool = true,
+        showHaloWithFunPointer: Bool = false,
+        customPointerEmoji: String = "🦆"
     ) {
         self.shape = shape
         self.visualStyle = visualStyle
@@ -236,6 +309,11 @@ public struct HaloSettings: Codable, Equatable, Sendable {
         self.animateClickFeedback = animateClickFeedback
         self.useStationaryClickIndicator = useStationaryClickIndicator
         self.holdCommandShiftToHighlight = holdCommandShiftToHighlight
+        self.funPointer = funPointer
+        self.funPointerScale = Self.clampFunPointerScale(funPointerScale)
+        self.showPointerStick = showPointerStick
+        self.showHaloWithFunPointer = showHaloWithFunPointer
+        self.customPointerEmoji = customPointerEmoji.isEmpty ? "🦆" : String(customPointerEmoji.prefix(2))
     }
 
     public init(from decoder: any Decoder) throws {
@@ -257,6 +335,11 @@ public struct HaloSettings: Codable, Equatable, Sendable {
         let animateClickFeedback = try c.decodeIfPresent(Bool.self, forKey: .animateClickFeedback) ?? true
         let useStationaryClickIndicator = try c.decodeIfPresent(Bool.self, forKey: .useStationaryClickIndicator) ?? false
         let holdCommandShiftToHighlight = try c.decodeIfPresent(Bool.self, forKey: .holdCommandShiftToHighlight) ?? true
+        let funPointer = try c.decodeIfPresent(FunPointerStyle.self, forKey: .funPointer) ?? .none
+        let funPointerScale = try c.decodeIfPresent(CGFloat.self, forKey: .funPointerScale) ?? 1.0
+        let showPointerStick = try c.decodeIfPresent(Bool.self, forKey: .showPointerStick) ?? true
+        let showHaloWithFunPointer = try c.decodeIfPresent(Bool.self, forKey: .showHaloWithFunPointer) ?? false
+        let customPointerEmoji = try c.decodeIfPresent(String.self, forKey: .customPointerEmoji) ?? "🦆"
 
         self.init(
             shape: shape,
@@ -275,7 +358,12 @@ public struct HaloSettings: Codable, Equatable, Sendable {
             secondaryClickColor: secondaryClickColor,
             animateClickFeedback: animateClickFeedback,
             useStationaryClickIndicator: useStationaryClickIndicator,
-            holdCommandShiftToHighlight: holdCommandShiftToHighlight
+            holdCommandShiftToHighlight: holdCommandShiftToHighlight,
+            funPointer: funPointer,
+            funPointerScale: funPointerScale,
+            showPointerStick: showPointerStick,
+            showHaloWithFunPointer: showHaloWithFunPointer,
+            customPointerEmoji: customPointerEmoji
         )
     }
 
@@ -285,6 +373,10 @@ public struct HaloSettings: Codable, Equatable, Sendable {
 
     public static func clampOutlineThickness(_ value: CGFloat) -> CGFloat {
         min(max(value, minOutlineThickness), maxOutlineThickness)
+    }
+
+    public static func clampFunPointerScale(_ value: CGFloat) -> CGFloat {
+        min(max(value, minFunPointerScale), maxFunPointerScale)
     }
 }
 
@@ -454,6 +546,27 @@ public enum AnnotationTool: String, Codable, CaseIterable, Identifiable, Sendabl
     }
 }
 
+public enum TrackpadDrawMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case cursorGlide
+    case tabletSurface
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .cursorGlide: return "Glide at Cursor"
+        case .tabletSurface: return "Trackpad Tablet"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .cursorGlide: return "Touch lightly with 1 finger to ink at cursor; hold Space to move without drawing"
+        case .tabletSurface: return "Map trackpad 1:1 to a focused portion of the screen; hold Space to reposition the pad"
+        }
+    }
+}
+
 public struct AnnotationSettings: Codable, Equatable, Sendable {
     public static let minLineWidth: CGFloat = 2
     public static let maxLineWidth: CGFloat = 28
@@ -475,6 +588,9 @@ public struct AnnotationSettings: Codable, Equatable, Sendable {
     public var whiteboardColor: RGBAColor
     public var startWithControlsHidden: Bool
     public var showCurrentToolIndicator: Bool
+    public var touchDrawEnabled: Bool
+    public var trackpadDrawMode: TrackpadDrawMode
+    public var tabletRegionScale: Double
 
     public init(
         activeTool: AnnotationTool = .pen,
@@ -493,7 +609,10 @@ public struct AnnotationSettings: Codable, Equatable, Sendable {
         capsLockToggleEnabled: Bool = false,
         whiteboardColor: RGBAColor = .paper,
         startWithControlsHidden: Bool = false,
-        showCurrentToolIndicator: Bool = true
+        showCurrentToolIndicator: Bool = true,
+        touchDrawEnabled: Bool = true,
+        trackpadDrawMode: TrackpadDrawMode = .cursorGlide,
+        tabletRegionScale: Double = 0.45
     ) {
         self.activeTool = activeTool
         self.favoriteColors = favoriteColors.isEmpty ? [.coral, .amber, .emerald, .sky, .violet] : Array(favoriteColors.prefix(5))
@@ -515,6 +634,35 @@ public struct AnnotationSettings: Codable, Equatable, Sendable {
         self.whiteboardColor = whiteboardColor
         self.startWithControlsHidden = startWithControlsHidden
         self.showCurrentToolIndicator = showCurrentToolIndicator
+        self.touchDrawEnabled = touchDrawEnabled
+        self.trackpadDrawMode = trackpadDrawMode
+        self.tabletRegionScale = min(max(tabletRegionScale, 0.25), 0.85)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            activeTool: try c.decodeIfPresent(AnnotationTool.self, forKey: .activeTool) ?? .pen,
+            favoriteColors: try c.decodeIfPresent([RGBAColor].self, forKey: .favoriteColors) ?? [.coral, .amber, .emerald, .sky, .violet],
+            selectedColorIndex: try c.decodeIfPresent(Int.self, forKey: .selectedColorIndex) ?? 0,
+            useRandomGradient: try c.decodeIfPresent(Bool.self, forKey: .useRandomGradient) ?? false,
+            lineWidth: try c.decodeIfPresent(CGFloat.self, forKey: .lineWidth) ?? 5,
+            highlighterOpacity: try c.decodeIfPresent(Double.self, forKey: .highlighterOpacity) ?? 0.35,
+            textFontName: try c.decodeIfPresent(String.self, forKey: .textFontName) ?? "Helvetica Neue",
+            textFontSize: try c.decodeIfPresent(CGFloat.self, forKey: .textFontSize) ?? 28,
+            showTextPlaceholder: try c.decodeIfPresent(Bool.self, forKey: .showTextPlaceholder) ?? true,
+            autoEraseEnabled: try c.decodeIfPresent(Bool.self, forKey: .autoEraseEnabled) ?? false,
+            autoEraseDelay: try c.decodeIfPresent(TimeInterval.self, forKey: .autoEraseDelay) ?? 3.0,
+            retainAcrossSessions: try c.decodeIfPresent(Bool.self, forKey: .retainAcrossSessions) ?? false,
+            interactiveMode: try c.decodeIfPresent(Bool.self, forKey: .interactiveMode) ?? false,
+            capsLockToggleEnabled: try c.decodeIfPresent(Bool.self, forKey: .capsLockToggleEnabled) ?? false,
+            whiteboardColor: try c.decodeIfPresent(RGBAColor.self, forKey: .whiteboardColor) ?? .paper,
+            startWithControlsHidden: try c.decodeIfPresent(Bool.self, forKey: .startWithControlsHidden) ?? false,
+            showCurrentToolIndicator: try c.decodeIfPresent(Bool.self, forKey: .showCurrentToolIndicator) ?? true,
+            touchDrawEnabled: try c.decodeIfPresent(Bool.self, forKey: .touchDrawEnabled) ?? true,
+            trackpadDrawMode: try c.decodeIfPresent(TrackpadDrawMode.self, forKey: .trackpadDrawMode) ?? .cursorGlide,
+            tabletRegionScale: try c.decodeIfPresent(Double.self, forKey: .tabletRegionScale) ?? 0.45
+        )
     }
 
     public var currentColor: RGBAColor {

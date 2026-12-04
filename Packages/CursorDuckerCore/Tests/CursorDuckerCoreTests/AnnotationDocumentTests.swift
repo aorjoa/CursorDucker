@@ -113,4 +113,31 @@ final class AnnotationDocumentTests: XCTestCase {
             XCTFail("Expected text")
         }
     }
+
+    func testTabletSurfaceTrackpadMappingClampsAndReachesAllCorners() {
+        let screenBounds = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let padRect = ShapeConstraint.tabletRegionRect(in: screenBounds, scale: 0.45)
+        XCTAssertEqual(padRect.width, 648, accuracy: 0.5)
+        XCTAssertEqual(padRect.height, 405, accuracy: 0.5)
+        XCTAssertEqual(padRect.midX, 720, accuracy: 0.5)
+        XCTAssertEqual(padRect.midY, 450, accuracy: 0.5)
+
+        let center = ShapeConstraint.tabletSurfacePoint(normalizedTouch: CGPoint(x: 0.5, y: 0.5), in: padRect)
+        XCTAssertEqual(center.x, padRect.midX, accuracy: 0.01)
+        XCTAssertEqual(center.y, padRect.midY, accuracy: 0.01)
+
+        // Near edges (inside 4% bezel margin) clamp cleanly to exact pad corners
+        let bottomLeft = ShapeConstraint.tabletSurfacePoint(normalizedTouch: CGPoint(x: 0.02, y: 0.02), in: padRect)
+        XCTAssertEqual(bottomLeft.x, padRect.minX, accuracy: 0.01)
+        XCTAssertEqual(bottomLeft.y, padRect.minY, accuracy: 0.01)
+
+        let topRight = ShapeConstraint.tabletSurfacePoint(normalizedTouch: CGPoint(x: 0.98, y: 0.98), in: padRect)
+        XCTAssertEqual(topRight.x, padRect.maxX, accuracy: 0.01)
+        XCTAssertEqual(topRight.y, padRect.maxY, accuracy: 0.01)
+
+        // Repositioned pad clamps cleanly inside screen margins
+        let cornerPad = ShapeConstraint.tabletRegionRect(in: screenBounds, center: CGPoint(x: 0, y: 0), scale: 0.45)
+        XCTAssertEqual(cornerPad.minX, 24, accuracy: 0.01)
+        XCTAssertEqual(cornerPad.minY, 24, accuracy: 0.01)
+    }
 }

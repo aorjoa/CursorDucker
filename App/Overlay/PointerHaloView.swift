@@ -22,8 +22,18 @@ public final class PointerHaloView: NSView {
         let scale: CGFloat
     }
 
+    private struct FunPointerCacheKey: Equatable {
+        let style: FunPointerStyle
+        let scaleFactor: CGFloat
+        let showStick: Bool
+        let color: RGBAColor
+        let customEmoji: String
+        let scale: CGFloat
+    }
+
     private let clickContainerLayer = CALayer()
     private let haloSpriteLayer = CALayer()
+    private let funPointerLayer = CALayer()
     private let liveResizeContainerLayer = CALayer()
     private let liveFillLayer = CAShapeLayer()
     private let liveContrastLayer = CAShapeLayer()
@@ -32,6 +42,7 @@ public final class PointerHaloView: NSView {
     private var ringLayerPool: [CAShapeLayer] = []
     private var lastVisibleState: Bool = false
     private var cachedKey: HaloSpriteCacheKey?
+    private var cachedFunKey: FunPointerCacheKey?
     private var cachedSpriteSize: CGFloat = 0
 
     public override init(frame frameRect: NSRect) {
@@ -43,6 +54,10 @@ public final class PointerHaloView: NSView {
         haloSpriteLayer.isHidden = true
         haloSpriteLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
         haloSpriteLayer.contentsGravity = .resize
+
+        funPointerLayer.opacity = 0
+        funPointerLayer.isHidden = true
+        funPointerLayer.contentsGravity = .resize
 
         liveResizeContainerLayer.isHidden = true
         liveFillLayer.strokeColor = nil
@@ -62,6 +77,7 @@ public final class PointerHaloView: NSView {
 
         layer?.addSublayer(clickContainerLayer)
         layer?.addSublayer(haloSpriteLayer)
+        layer?.addSublayer(funPointerLayer)
         layer?.addSublayer(liveResizeContainerLayer)
     }
 
@@ -92,6 +108,7 @@ public final class PointerHaloView: NSView {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
         layer?.contentsScale = scale
         haloSpriteLayer.contentsScale = scale
+        funPointerLayer.contentsScale = scale
         liveResizeContainerLayer.contentsScale = scale
         liveFillLayer.contentsScale = scale
         liveContrastLayer.contentsScale = scale
@@ -103,6 +120,7 @@ public final class PointerHaloView: NSView {
         }
         // Force sprite re-bake at the new display DPI
         cachedKey = nil
+        cachedFunKey = nil
     }
 
     /// Zero-allocation 120 Hz vector rendering for the live `⌘ + ⇧` width/height drag-to-expand gesture.
@@ -121,6 +139,9 @@ public final class PointerHaloView: NSView {
         haloSpriteLayer.removeAllAnimations()
         haloSpriteLayer.isHidden = true
         haloSpriteLayer.opacity = 0
+        funPointerLayer.removeAllAnimations()
+        funPointerLayer.isHidden = true
+        funPointerLayer.opacity = 0
 
         liveResizeContainerLayer.isHidden = false
         liveResizeContainerLayer.frame = bounds
@@ -182,21 +203,38 @@ public final class PointerHaloView: NSView {
         reducedMotion: Bool
     ) {
         let scale = window?.backingScaleFactor ?? 2.0
+        let showRing = haloSettings.funPointer == .none || haloSettings.showHaloWithFunPointer
+        let showFun = haloSettings.funPointer != .none
 
         // Smooth fade-in / fade-out when showing or idle-hiding
         if haloVisible != lastVisibleState {
             lastVisibleState = haloVisible
-            let fadeAnim = CABasicAnimation(keyPath: "opacity")
-            fadeAnim.fromValue = haloSpriteLayer.presentation()?.opacity ?? haloSpriteLayer.opacity
-            fadeAnim.toValue = haloVisible ? Float(haloSettings.opacity) : 0.0
-            fadeAnim.duration = reducedMotion ? 0.08 : (haloVisible ? 0.11 : 0.20)
-            fadeAnim.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            haloSpriteLayer.removeAnimation(forKey: "haloVisibilityFade")
-            haloSpriteLayer.add(fadeAnim, forKey: "haloVisibilityFade")
-            if haloVisible {
-                haloSpriteLayer.isHidden = false
+            let duration = reducedMotion ? 0.08 : (haloVisible ? 0.11 : 0.20)
+            let timing = CAMediaTimingFunction(name: .easeOut)
+
+            if showRing {
+                let fadeAnim = CABasicAnimation(keyPath: "opacity")
+                fadeAnim.fromValue = haloSpriteLayer.presentation()?.opacity ?? haloSpriteLayer.opacity
+                fadeAnim.toValue = haloVisible ? Float(haloSettings.opacity) : 0.0
+                fadeAnim.duration = duration
+                fadeAnim.timingFunction = timing
+                haloSpriteLayer.removeAnimation(forKey: "haloVisibilityFade")
+                haloSpriteLayer.add(fadeAnim, forKey: "haloVisibilityFade")
+                if haloVisible { haloSpriteLayer.isHidden = false }
+                haloSpriteLayer.opacity = haloVisible ? Float(haloSettings.opacity) : 0.0
             }
-            haloSpriteLayer.opacity = haloVisible ? Float(haloSettings.opacity) : 0.0
+
+            if showFun {
+                let funFade = CABasicAnimation(keyPath: "opacity")
+                funFade.fromValue = funPointerLayer.presentation()?.opacity ?? funPointerLayer.opacity
+                funFade.toValue = haloVisible ? Float(haloSettings.opacity) : 0.0
+                funFade.duration = duration
+                funFade.timingFunction = timing
+                funPointerLayer.removeAnimation(forKey: "funVisibilityFade")
+                funPointerLayer.add(funFade, forKey: "funVisibilityFade")
+                if haloVisible { funPointerLayer.isHidden = false }
+                funPointerLayer.opacity = haloVisible ? Float(haloSettings.opacity) : 0.0
+            }
         }
 
         CATransaction.begin()
@@ -206,30 +244,57 @@ public final class PointerHaloView: NSView {
         liveResizeContainerLayer.isHidden = true
 
         if haloVisible, let point = pointerPoint {
-            ensureHaloSprite(settings: haloSettings, scale: scale)
-
             let alignedPoint = CGPoint(
                 x: DisplayGeometry.pixelAligned(point.x, scale: scale),
                 y: DisplayGeometry.pixelAligned(point.y, scale: scale)
             )
 
-            // Tactile click-squeeze via pure GPU transform (zero path rebuilds!)
             let latestElapsed = clickBursts.map { now - $0.startTime }.min() ?? 1.0
             let squeeze = ShapePathBuilder.clickSqueezeScale(
                 sinceClickElapsed: latestElapsed,
                 reducedMotion: reducedMotion
             )
 
-            haloSpriteLayer.isHidden = false
-            haloSpriteLayer.opacity = Float(haloSettings.opacity)
-            haloSpriteLayer.position = alignedPoint
-            if abs(squeeze - 1.0) > 0.001 {
-                haloSpriteLayer.transform = CATransform3DMakeScale(squeeze, squeeze, 1.0)
+            if showRing {
+                ensureHaloSprite(settings: haloSettings, scale: scale)
+                haloSpriteLayer.isHidden = false
+                haloSpriteLayer.opacity = Float(haloSettings.opacity)
+                haloSpriteLayer.position = alignedPoint
+                haloSpriteLayer.transform = abs(squeeze - 1.0) > 0.001
+                    ? CATransform3DMakeScale(squeeze, squeeze, 1.0)
+                    : CATransform3DIdentity
             } else {
-                haloSpriteLayer.transform = CATransform3DIdentity
+                haloSpriteLayer.isHidden = true
+                haloSpriteLayer.opacity = 0
             }
-        } else if !haloVisible && haloSpriteLayer.opacity <= 0.01 {
-            haloSpriteLayer.isHidden = true
+
+            if showFun {
+                ensureFunPointerSprite(settings: haloSettings, scale: scale)
+                let nodAngle = ShapePathBuilder.clickNodAngleRadians(
+                    sinceClickElapsed: latestElapsed,
+                    reducedMotion: reducedMotion
+                )
+                funPointerLayer.isHidden = false
+                funPointerLayer.opacity = Float(haloSettings.opacity)
+                funPointerLayer.position = alignedPoint
+                if abs(nodAngle) > 0.001 || abs(squeeze - 1.0) > 0.001 {
+                    let scaleT = CATransform3DMakeScale(squeeze, squeeze, 1.0)
+                    let rotT = CATransform3DMakeRotation(nodAngle, 0, 0, 1)
+                    funPointerLayer.transform = CATransform3DConcat(scaleT, rotT)
+                } else {
+                    funPointerLayer.transform = CATransform3DIdentity
+                }
+            } else {
+                funPointerLayer.isHidden = true
+                funPointerLayer.opacity = 0
+            }
+        } else if !haloVisible {
+            if haloSpriteLayer.opacity <= 0.01 {
+                haloSpriteLayer.isHidden = true
+            }
+            if funPointerLayer.opacity <= 0.01 {
+                funPointerLayer.isHidden = true
+            }
         }
 
         // Fast click burst rings (no expensive per-frame Gaussian shadowRadius blur)
@@ -291,6 +356,10 @@ public final class PointerHaloView: NSView {
         haloSpriteLayer.opacity = 0
         haloSpriteLayer.isHidden = true
         haloSpriteLayer.transform = CATransform3DIdentity
+        funPointerLayer.removeAllAnimations()
+        funPointerLayer.opacity = 0
+        funPointerLayer.isHidden = true
+        funPointerLayer.transform = CATransform3DIdentity
         liveResizeContainerLayer.isHidden = true
         liveFillLayer.path = nil
         liveContrastLayer.path = nil
@@ -418,6 +487,37 @@ public final class PointerHaloView: NSView {
             haloSpriteLayer.contentsScale = scale
             haloSpriteLayer.contents = spriteImage
         }
+    }
+
+    private func ensureFunPointerSprite(settings: HaloSettings, scale: CGFloat) {
+        let key = FunPointerCacheKey(
+            style: settings.funPointer,
+            scaleFactor: settings.funPointerScale,
+            showStick: settings.showPointerStick,
+            color: settings.color,
+            customEmoji: settings.customPointerEmoji,
+            scale: scale
+        )
+        guard key != cachedFunKey else { return }
+        cachedFunKey = key
+
+        guard let sprite = FunPointerRenderer.makeSprite(
+            style: settings.funPointer,
+            scaleFactor: settings.funPointerScale,
+            showStick: settings.showPointerStick,
+            accentColor: settings.color,
+            customEmoji: settings.customPointerEmoji,
+            backingScale: scale
+        ) else {
+            funPointerLayer.contents = nil
+            funPointerLayer.isHidden = true
+            return
+        }
+
+        funPointerLayer.anchorPoint = sprite.hotspotAnchorPoint
+        funPointerLayer.bounds = CGRect(origin: .zero, size: sprite.logicalSize)
+        funPointerLayer.contentsScale = scale
+        funPointerLayer.contents = sprite.image
     }
 
     private func dequeueRingLayer(at index: Int, scale: CGFloat) -> CAShapeLayer {

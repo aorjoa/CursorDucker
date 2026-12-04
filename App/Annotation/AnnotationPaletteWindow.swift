@@ -87,7 +87,7 @@ public final class AnnotationHUDController {
             panel = existing
         } else {
             let newPanel = NSPanel(
-                contentRect: CGRect(x: 0, y: 0, width: 690, height: 54),
+                contentRect: CGRect(x: 0, y: 0, width: 760, height: 54),
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
@@ -135,7 +135,7 @@ public final class AnnotationHUDController {
             panel = existing
         } else {
             let newPanel = NSPanel(
-                contentRect: CGRect(x: 0, y: 0, width: 210, height: 34),
+                contentRect: CGRect(x: 0, y: 0, width: 265, height: 34),
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
@@ -155,7 +155,7 @@ public final class AnnotationHUDController {
         }
 
         let origin = CGPoint(
-            x: screen.visibleFrame.maxX - 226,
+            x: screen.visibleFrame.maxX - 280,
             y: screen.visibleFrame.maxY - 48
         )
         panel.setFrameOrigin(origin)
@@ -303,6 +303,36 @@ private struct AnnotationPaletteView: View {
             .help("Whiteboard (W)")
 
             Button {
+                controller.updateSettings { $0.annotation.touchDrawEnabled.toggle() }
+            } label: {
+                Image(systemName: "hand.draw")
+                    .foregroundStyle(controller.settings.annotation.touchDrawEnabled ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Trackpad Touch Draw — draw with 1 finger without clicking")
+
+            Button {
+                controller.updateSettings {
+                    $0.annotation.touchDrawEnabled = true
+                    $0.annotation.trackpadDrawMode = $0.annotation.trackpadDrawMode == .cursorGlide
+                        ? .tabletSurface
+                        : .cursorGlide
+                }
+            } label: {
+                Image(systemName: controller.settings.annotation.trackpadDrawMode == .tabletSurface
+                      ? "rectangle.dashed"
+                      : "cursorarrow.motionlines")
+                    .foregroundStyle(
+                        controller.settings.annotation.touchDrawEnabled &&
+                        controller.settings.annotation.trackpadDrawMode == .tabletSurface
+                            ? Color.accentColor
+                            : Color.secondary
+                    )
+            }
+            .buttonStyle(.plain)
+            .help("Switch Trackpad Mode (M): Glide at Cursor vs. Trackpad Tablet Area")
+
+            Button {
                 controller.updateSettings { $0.annotation.autoEraseEnabled.toggle() }
             } label: {
                 Image(systemName: "timer")
@@ -363,7 +393,14 @@ private struct CurrentToolIndicatorView: View {
                 .frame(width: 10, height: 10)
             Text(controller.settings.annotation.activeTool.displayName)
                 .font(.caption.bold())
-            if controller.settings.annotation.interactiveMode {
+            if controller.settings.annotation.touchDrawEnabled {
+                let hint = controller.settings.annotation.trackpadDrawMode == .tabletSurface
+                    ? "• Tablet Area (Space: Move)"
+                    : "• Touch Draw (Space: Move)"
+                Text(hint)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if controller.settings.annotation.interactiveMode {
                 Text("• Hold Fn to Draw")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -386,6 +423,7 @@ private struct ShortcutHelpOverlayView: View {
 
     private let entries: [(String, String)] = [
         ("V / P / H / A / R / O / T", "Select, Pen, Highlighter, Arrow, Rect, Ellipse, Text"),
+        ("M / Hold Space", "Switch Tablet Area / Move without inking"),
         ("1 – 5 / G", "Favorite Colors / Toggle Random Gradient"),
         ("Shift + Drag", "Straight line, perfect square, or perfect circle"),
         ("Option + Drag", "Fill rectangle or ellipse with translucent color"),

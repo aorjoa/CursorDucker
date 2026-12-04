@@ -22,8 +22,11 @@ public final class AnnotationSessionController {
     private var annotatedDisplayID: CGDirectDisplayID?
     private var previousFrontmostApp: NSRunningApplication?
     private var isTypingText: Bool = false
+    private var isCurrentlyPassingThrough: Bool = false
     private nonisolated(unsafe) var flagsGlobalMonitor: Any?
     private nonisolated(unsafe) var flagsLocalMonitor: Any?
+    private nonisolated(unsafe) var keyDownLocalMonitor: Any?
+    private nonisolated(unsafe) var keyUpLocalMonitor: Any?
     private nonisolated(unsafe) var autoEraseTimer: Timer?
 
     public init(
@@ -43,6 +46,8 @@ public final class AnnotationSessionController {
     deinit {
         if let flagsGlobalMonitor { NSEvent.removeMonitor(flagsGlobalMonitor) }
         if let flagsLocalMonitor { NSEvent.removeMonitor(flagsLocalMonitor) }
+        if let keyDownLocalMonitor { NSEvent.removeMonitor(keyDownLocalMonitor) }
+        if let keyUpLocalMonitor { NSEvent.removeMonitor(keyUpLocalMonitor) }
         autoEraseTimer?.invalidate()
     }
 
@@ -106,7 +111,7 @@ public final class AnnotationSessionController {
             }
 
             updateMouseInterception(flags: NSEvent.modifierFlags)
-            installFlagsMonitors()
+            installInputMonitors()
 
             if let screen = coordinator.screen(for: targetID) ?? NSScreen.main {
                 hudController.show(
@@ -116,12 +121,14 @@ public final class AnnotationSessionController {
             }
             updateAutoEraseTimer()
         } else {
-            removeFlagsMonitors()
+            removeInputMonitors()
             stopAutoEraseTimer()
             hudController.hideAll()
+            isCurrentlyPassingThrough = false
 
             for slot in coordinator.allSlots {
                 slot.panel.allowsKeyFocusForTextAnnotation = false
+                slot.panel.acceptsMouseMovedEvents = false
                 slot.panel.ignoresMouseEvents = true
                 if let canvas = slot.annotationHostView as? AnnotationCanvasView {
                     canvas.commitInlineTextEditor()
@@ -186,10 +193,10 @@ public final class AnnotationSessionController {
         }
     }
 
-    // MARK: - Fn / Interactive Mode / Caps Lock Pass-Through
+    // MARK: - Fn / Interactive Mode / Caps Lock Pass-Through & Annotation Key Routing
 
-    private func installFlagsMonitors() {
-        removeFlagsMonitors()
+    private func installInputMonitors() {
+        removeInputMonitors()
         flagsGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             let flags = event.modifierFlags
             Task { @MainActor [weak self] in
@@ -200,9 +207,29 @@ public final class AnnotationSessionController {
             self?.updateMouseInterception(flags: event.modifierFlags)
             return event
         }
+        // Route annotation hotkeys (D, M, Space, P, H, A, R, O, T, W, E, C, Esc, ⌘Z) directly to
+        // activeCanvas even if the user just clicked a button on the floating HUD palette.
+        keyDownLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let canvas = self.activeCanvas, !self.isTypingText, !self.isCurrentlyPassingThrough else {
+                return event
+            }
+            if canvas.handleAnnotationKeyDown(event) {
+                return nil
+            }
+            return event
+        }
+        keyUpLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
+            guard let self, let canvas = self.activeCanvas, !self.isTypingText else {
+                return event
+            }
+            if canvas.handleAnnotationKeyUp(event) {
+                return nil
+            }
+            return event
+        }
     }
 
-    private func removeFlagsMonitors() {
+    private func removeInputMonitors() {
         if let flagsGlobalMonitor {
             NSEvent.removeMonitor(flagsGlobalMonitor)
             self.flagsGlobalMonitor = nil
@@ -210,6 +237,14 @@ public final class AnnotationSessionController {
         if let flagsLocalMonitor {
             NSEvent.removeMonitor(flagsLocalMonitor)
             self.flagsLocalMonitor = nil
+        }
+        if let keyDownLocalMonitor {
+            NSEvent.removeMonitor(keyDownLocalMonitor)
+            self.keyDownLocalMonitor = nil
+        }
+        if let keyUpLocalMonitor {
+            NSEvent.removeMonitor(keyUpLocalMonitor)
+            self.keyUpLocalMonitor = nil
         }
     }
 
@@ -225,14 +260,36 @@ public final class AnnotationSessionController {
         let capsOn = appController.settings.annotation.capsLockToggleEnabled && flags.contains(.capsLock)
         let interactive = appController.settings.annotation.interactiveMode
 
-        // Normal mode: capture clicks for drawing unless Fn is held (or Caps Lock toggle is ON).
+        // Normal mode: capture clicks & keys for drawing unless Fn is held (or Caps Lock toggle is ON).
         // Interactive mode: pass clicks through to underlying app until Fn is held (or Caps Lock toggle is ON).
         let passThrough = interactive ? !(fnHeld || capsOn) : (fnHeld || capsOn)
+        let wasPassingThrough = isCurrentlyPassingThrough
+        isCurrentlyPassingThrough = passThrough
+
         slot.panel.ignoresMouseEvents = passThrough
+        slot.panel.acceptsMouseMovedEvents = !passThrough
+        slot.panel.allowsKeyFocusForTextAnnotation = !passThrough
+
+        if !passThrough, let canvas = slot.annotationHostView as? AnnotationCanvasView {
+            // Activate app & make overlay panel key so D, Space, P, W, Esc, ⌘Z always reach the canvas!
+            if !NSApp.isActive {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            slot.panel.orderFrontRegardless()
+            slot.panel.makeKeyAndOrderFront(nil)
+            slot.panel.makeFirstResponder(canvas)
+        } else if passThrough && !wasPassingThrough {
+            // Temporarily hand focus back to the presenter's app while Fn pass-through is held.
+            if let prev = previousFrontmostApp, !prev.isTerminated {
+                prev.activate()
+            }
+        }
 
         // Keep all other displays strictly pass-through so the user can interact with them independently.
         for otherSlot in coordinator.allSlots where otherSlot.displayID != activeID {
             otherSlot.panel.ignoresMouseEvents = true
+            otherSlot.panel.acceptsMouseMovedEvents = false
+            otherSlot.panel.allowsKeyFocusForTextAnnotation = false
         }
     }
 

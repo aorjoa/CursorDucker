@@ -167,8 +167,14 @@ public final class AppController: ObservableObject {
 
     public func setWhiteboardEnabled(_ enabled: Bool) {
         let now = Date.timeIntervalSinceReferenceDate
+        let wasAnnotationEnabled = stateMachine.snapshot.isAnnotationEnabled
         let resolved = overlayCoordinator.resolve(globalPoint: NSEvent.mouseLocation)
         stateMachine.setWhiteboardEnabled(enabled, currentDisplayID: resolved?.0.id)
+
+        // If enabling Whiteboard automatically entered Annotation mode, start the annotation session too!
+        if enabled && !wasAnnotationEnabled && stateMachine.snapshot.isAnnotationEnabled {
+            onToggleAnnotationHook?(true)
+        }
         onToggleWhiteboardHook?(enabled)
         syncRuntimeAfterStateChange(now: now)
     }
@@ -263,10 +269,18 @@ public final class AppController: ObservableObject {
                 )
             }
         } else if stateMachine.snapshot.isHighlighterEnabled {
-            updateSettings {
-                $0.halo.diameter = HaloSettings.clampDiameter(
-                    $0.halo.diameter + deltaSign * HaloSettings.resizeStep
-                )
+            if settings.halo.funPointer != .none && !settings.halo.showHaloWithFunPointer {
+                updateSettings {
+                    $0.halo.funPointerScale = HaloSettings.clampFunPointerScale(
+                        $0.halo.funPointerScale + deltaSign * 0.15
+                    )
+                }
+            } else {
+                updateSettings {
+                    $0.halo.diameter = HaloSettings.clampDiameter(
+                        $0.halo.diameter + deltaSign * HaloSettings.resizeStep
+                    )
+                }
             }
         }
     }

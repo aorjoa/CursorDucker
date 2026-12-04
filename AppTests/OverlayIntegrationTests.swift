@@ -146,4 +146,120 @@ final class OverlayIntegrationTests: XCTestCase {
         XCTAssertFalse(ModifierGestureMonitor.isPureCommandShift([.command, .shift, .option]))
         XCTAssertFalse(ModifierGestureMonitor.isPureCommandShift([.command, .shift, .control]))
     }
+
+    func testAnnotationKeyboardShortcutsDoNotBindDAndSwitchTrackpadModeWithM() throws {
+        let canvas = AnnotationCanvasView(frame: CGRect(x: 0, y: 0, width: 1200, height: 800))
+        canvas.isAnnotationActive = true
+        var current = AnnotationSettings(touchDrawEnabled: false, trackpadDrawMode: .cursorGlide)
+        canvas.settings = current
+        canvas.onSettingsUpdate = { transform in
+            transform(&current)
+            canvas.settings = current
+        }
+
+        // 'D' must NOT toggle touchDrawEnabled (manual setting only)
+        let dEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "d",
+            charactersIgnoringModifiers: "d",
+            isARepeat: false,
+            keyCode: 2
+        ))
+        XCTAssertFalse(canvas.handleAnnotationKeyDown(dEvent))
+        XCTAssertFalse(current.touchDrawEnabled)
+
+        let mEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "m",
+            charactersIgnoringModifiers: "m",
+            isARepeat: false,
+            keyCode: 46
+        ))
+        XCTAssertTrue(canvas.handleAnnotationKeyDown(mEvent))
+        XCTAssertEqual(current.trackpadDrawMode, .tabletSurface)
+        XCTAssertTrue(canvas.handleAnnotationKeyDown(mEvent))
+        XCTAssertEqual(current.trackpadDrawMode, .cursorGlide)
+    }
+
+    func testEnablingWhiteboardDirectlyStartsAnnotationSessionAndWhiteboardCanvas() {
+        let suiteName = "com.cursorducker.apptests.wb.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = SettingsStore(userDefaults: defaults)
+        let controller = AppController(settingsStore: store)
+        let capture = ScreenCaptureService()
+        let permissions = PermissionManager()
+        let exporter = ScreenshotExporter(captureService: capture, permissionManager: permissions)
+        let session = AnnotationSessionController(
+            appController: controller,
+            coordinator: controller.overlayCoordinator,
+            exporter: exporter
+        )
+
+        controller.onToggleAnnotationHook = { [weak controller] enabled in
+            session.setAnnotationEnabled(enabled, preferredDisplayID: controller?.snapshot.activeDisplayID)
+        }
+        controller.onToggleWhiteboardHook = { [weak controller] _ in
+            guard let controller else { return }
+            session.syncSettings(controller.settings, snapshot: controller.snapshot)
+        }
+        controller.onSyncSettingsOrToggle = { snapshot, settings in
+            session.syncSettings(settings, snapshot: snapshot)
+        }
+
+        guard !controller.overlayCoordinator.allSlots.isEmpty else { return }
+
+        // Enable Whiteboard directly while Annotation is OFF
+        controller.setWhiteboardEnabled(true)
+        XCTAssertTrue(controller.isWhiteboardEnabled)
+        XCTAssertTrue(controller.isAnnotationEnabled)
+        XCTAssertNotNil(session.activeCanvas)
+        XCTAssertEqual(session.activeCanvas?.isAnnotationActive, true)
+        XCTAssertEqual(session.activeCanvas?.isWhiteboardEnabled, true)
+
+        controller.disableAllOverlays()
+        XCTAssertFalse(controller.isWhiteboardEnabled)
+        XCTAssertFalse(controller.isAnnotationEnabled)
+        XCTAssertNil(session.activeCanvas)
+    }
+
+    func testFunPointerRendererProducesRetinaSpritesForAllStyles() {
+        XCTAssertNil(FunPointerRenderer.makeSprite(
+            style: .none,
+            scaleFactor: 1.0,
+            showStick: true,
+            accentColor: .amber,
+            customEmoji: "🦆",
+            backingScale: 2.0
+        ))
+
+        for style in FunPointerStyle.allCases where style != .none {
+            let sprite = FunPointerRenderer.makeSprite(
+                style: style,
+                scaleFactor: 1.0,
+                showStick: true,
+                accentColor: .amber,
+                customEmoji: "🦆",
+                backingScale: 2.0
+            )
+            XCTAssertNotNil(sprite, "Expected sprite for \(style)")
+            XCTAssertGreaterThan(sprite?.image.width ?? 0, 100)
+            XCTAssertGreaterThan(sprite?.image.height ?? 0, 100)
+            XCTAssertGreaterThan(sprite?.hotspotAnchorPoint.x ?? 0, 0)
+            XCTAssertLessThan(sprite?.hotspotAnchorPoint.x ?? 1, 1)
+            XCTAssertGreaterThan(sprite?.hotspotAnchorPoint.y ?? 0, 0)
+            XCTAssertLessThan(sprite?.hotspotAnchorPoint.y ?? 1, 1)
+        }
+    }
 }

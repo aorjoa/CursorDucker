@@ -84,73 +84,113 @@ struct HaloPreviewView: View {
                             }
                         }
 
-                        // Draw multi-layer studio halo
-                        let effectiveDiameter = settings.diameter * squeeze
-                        let haloCGPath = ShapePathBuilder.path(
-                            for: settings.shape,
-                            center: pointerCenter,
-                            diameter: effectiveDiameter
-                        )
-                        let haloPath = Path(haloCGPath)
-
-                        // 1. Subtle translucent inner wash
-                        let fillAlpha = settings.visualStyle == .crispRing ? 0.0 : settings.innerFillOpacity
-                        if fillAlpha > 0.005 {
-                            ctx.fill(
-                                haloPath,
-                                with: .color(settings.color.swiftUIColor.opacity(fillAlpha * settings.opacity))
+                        // Draw multi-layer studio halo (when Halo Only or Show Halo with Fun Pointer)
+                        let showRing = settings.funPointer == .none || settings.showHaloWithFunPointer
+                        if showRing {
+                            let effectiveDiameter = settings.diameter * squeeze
+                            let haloCGPath = ShapePathBuilder.path(
+                                for: settings.shape,
+                                center: pointerCenter,
+                                diameter: effectiveDiameter
                             )
-                        }
+                            let haloPath = Path(haloCGPath)
 
-                        // 2. Subtle high-contrast dark hairline rim
-                        if settings.contrastRim {
-                            ctx.stroke(
-                                haloPath,
-                                with: .color(Color.black.opacity(0.28 * settings.opacity)),
-                                style: StrokeStyle(
-                                    lineWidth: settings.outlineThickness + 2.2,
+                            let fillAlpha = settings.visualStyle == .crispRing ? 0.0 : settings.innerFillOpacity
+                            if fillAlpha > 0.005 {
+                                ctx.fill(
+                                    haloPath,
+                                    with: .color(settings.color.swiftUIColor.opacity(fillAlpha * settings.opacity))
+                                )
+                            }
+
+                            if settings.contrastRim {
+                                ctx.stroke(
+                                    haloPath,
+                                    with: .color(Color.black.opacity(0.28 * settings.opacity)),
+                                    style: StrokeStyle(
+                                        lineWidth: settings.outlineThickness + 2.2,
+                                        lineCap: .round,
+                                        lineJoin: .round
+                                    )
+                                )
+                            }
+
+                            ctx.drawLayer { layerCtx in
+                                if settings.glowRadius > 0.5 {
+                                    layerCtx.addFilter(.shadow(
+                                        color: settings.color.swiftUIColor.opacity(0.75 * settings.opacity),
+                                        radius: settings.glowRadius * 0.65
+                                    ))
+                                }
+
+                                let strokeStyle = StrokeStyle(
+                                    lineWidth: settings.outlineThickness,
                                     lineCap: .round,
                                     lineJoin: .round
                                 )
-                            )
+
+                                if settings.visualStyle == .gradientRing {
+                                    let radius = effectiveDiameter / 2.0
+                                    let grad = Gradient(colors: [
+                                        settings.color.swiftUIColor.opacity(settings.opacity),
+                                        settings.gradientEndColor.swiftUIColor.opacity(settings.opacity)
+                                    ])
+                                    layerCtx.stroke(
+                                        haloPath,
+                                        with: .linearGradient(
+                                            grad,
+                                            startPoint: CGPoint(x: pointerCenter.x - radius, y: pointerCenter.y - radius),
+                                            endPoint: CGPoint(x: pointerCenter.x + radius, y: pointerCenter.y + radius)
+                                        ),
+                                        style: strokeStyle
+                                    )
+                                } else {
+                                    layerCtx.stroke(
+                                        haloPath,
+                                        with: .color(settings.color.swiftUIColor.opacity(settings.opacity)),
+                                        style: strokeStyle
+                                    )
+                                }
+                            }
                         }
 
-                        // 3. Soft outer bloom + crisp accent stroke
-                        ctx.drawLayer { layerCtx in
-                            if settings.glowRadius > 0.5 {
-                                layerCtx.addFilter(.shadow(
-                                    color: settings.color.swiftUIColor.opacity(0.75 * settings.opacity),
-                                    radius: settings.glowRadius * 0.65
-                                ))
-                            }
-
-                            let strokeStyle = StrokeStyle(
-                                lineWidth: settings.outlineThickness,
-                                lineCap: .round,
-                                lineJoin: .round
-                            )
-
-                            if settings.visualStyle == .gradientRing {
-                                let radius = effectiveDiameter / 2.0
-                                let grad = Gradient(colors: [
-                                    settings.color.swiftUIColor.opacity(settings.opacity),
-                                    settings.gradientEndColor.swiftUIColor.opacity(settings.opacity)
-                                ])
-                                layerCtx.stroke(
-                                    haloPath,
-                                    with: .linearGradient(
-                                        grad,
-                                        startPoint: CGPoint(x: pointerCenter.x - radius, y: pointerCenter.y - radius),
-                                        endPoint: CGPoint(x: pointerCenter.x + radius, y: pointerCenter.y + radius)
-                                    ),
-                                    style: strokeStyle
+                        // Draw Fun Pointer sprite aligned right on the exact hotspot tip!
+                        if settings.funPointer != .none,
+                           let sprite = FunPointerRenderer.makeSprite(
+                               style: settings.funPointer,
+                               scaleFactor: min(settings.funPointerScale, 1.15) * 0.78,
+                               showStick: settings.showPointerStick,
+                               accentColor: settings.color,
+                               customEmoji: settings.customPointerEmoji,
+                               backingScale: 2.0
+                           ) {
+                            let nodAngle: CGFloat
+                            if let burst = activeBurst {
+                                nodAngle = ShapePathBuilder.clickNodAngleRadians(
+                                    sinceClickElapsed: currentTime - burst.startTime,
+                                    reducedMotion: effectiveReducedMotion
                                 )
                             } else {
-                                layerCtx.stroke(
-                                    haloPath,
-                                    with: .color(settings.color.swiftUIColor.opacity(settings.opacity)),
-                                    style: strokeStyle
+                                nodAngle = 0
+                            }
+                            let nsImg = NSImage(cgImage: sprite.image, size: sprite.logicalSize)
+                            let resolved = ctx.resolve(Image(nsImage: nsImg))
+                            // Convert bottom-left anchor to SwiftUI top-left Canvas coordinates
+                            let tipOffsetX = sprite.logicalSize.width * sprite.hotspotAnchorPoint.x
+                            let tipOffsetY = sprite.logicalSize.height * (1.0 - sprite.hotspotAnchorPoint.y)
+
+                            ctx.drawLayer { layerCtx in
+                                layerCtx.opacity = settings.opacity
+                                layerCtx.translateBy(x: pointerCenter.x, y: pointerCenter.y)
+                                layerCtx.rotate(by: Angle(radians: Double(-nodAngle)))
+                                layerCtx.scaleBy(x: squeeze, y: squeeze)
+                                let drawRect = CGRect(
+                                    x: -tipOffsetX,
+                                    y: -tipOffsetY,
+                                    width: sprite.logicalSize.width,
+                                    height: sprite.logicalSize.height
                                 )
+                                layerCtx.draw(resolved, in: drawRect)
                             }
                         }
 

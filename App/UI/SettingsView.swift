@@ -77,6 +77,7 @@ struct SettingsView: View {
             detailContent
         }
         .frame(width: 780, height: 620)
+        .clipped()
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -126,8 +127,10 @@ struct SettingsView: View {
             }
         }
         .padding(.horizontal, 8)
-        .frame(width: 192)
+        .frame(width: 196)
+        .frame(maxHeight: .infinity)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.65))
+        .layoutPriority(1)
     }
 
     private func sidebarRow(for tab: SettingsTab) -> some View {
@@ -194,9 +197,11 @@ struct SettingsView: View {
                 case .sharing: sharingAndGeneralTab
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
     }
 
     // MARK: - Pointer Tab
@@ -215,6 +220,100 @@ struct SettingsView: View {
 
             SettingsCard(title: "Live Stage Preview") {
                 HaloPreviewView(settings: controller.settings.halo)
+            }
+
+            SettingsCard(title: "Fun Pointer Mode") {
+                VStack(alignment: .leading, spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                        ForEach(FunPointerStyle.allCases) { style in
+                            let selected = controller.settings.halo.funPointer == style
+                            Button {
+                                controller.updateSettings { $0.halo.funPointer = style }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: style.symbolName)
+                                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                                        .foregroundColor(selected ? .accentColor : .primary.opacity(0.8))
+                                        .frame(width: 16, height: 16)
+                                    Text(style.displayName)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundColor(.primary)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 7)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .fill(selected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.035))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .strokeBorder(
+                                            selected ? Color.accentColor : Color.primary.opacity(0.08),
+                                            lineWidth: selected ? 1.4 : 1
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if controller.settings.halo.funPointer != .none {
+                        LabeledSliderRow(
+                            title: "Pointer Size",
+                            valueText: String(format: "%.1fx", controller.settings.halo.funPointerScale),
+                            value: Binding(
+                                get: { Double(controller.settings.halo.funPointerScale) },
+                                set: { val in controller.updateSettings { $0.halo.funPointerScale = CGFloat(val) } }
+                            ),
+                            range: Double(HaloSettings.minFunPointerScale)...Double(HaloSettings.maxFunPointerScale),
+                            step: 0.1
+                        )
+
+                        if controller.settings.halo.funPointer.supportsStickToggle {
+                            Toggle("Show teacher's pointer stick", isOn: Binding(
+                                get: { controller.settings.halo.showPointerStick },
+                                set: { val in controller.updateSettings { $0.halo.showPointerStick = val } }
+                            ))
+                        }
+
+                        Toggle("Also show halo ring around tip", isOn: Binding(
+                            get: { controller.settings.halo.showHaloWithFunPointer },
+                            set: { val in controller.updateSettings { $0.halo.showHaloWithFunPointer = val } }
+                        ))
+
+                        if controller.settings.halo.funPointer == .customEmoji {
+                            HStack(spacing: 6) {
+                                Text("Emoji")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.secondary)
+                                ForEach(["🦆", "👆", "👉", "🪄", "🐾", "🔥", "⭐", "🎯", "⚡", "🐸"], id: \.self) { emoji in
+                                    let active = controller.settings.halo.customPointerEmoji == emoji
+                                    Button(emoji) {
+                                        controller.updateSettings { $0.halo.customPointerEmoji = emoji }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 16))
+                                    .frame(width: 28, height: 28)
+                                    .background(active ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.045))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                }
+                                TextField("", text: Binding(
+                                    get: { controller.settings.halo.customPointerEmoji },
+                                    set: { val in
+                                        let trimmed = val.trimmingCharacters(in: .whitespacesAndNewlines)
+                                        if !trimmed.isEmpty {
+                                            controller.updateSettings { $0.halo.customPointerEmoji = String(trimmed.prefix(2)) }
+                                        }
+                                    }
+                                ))
+                                .frame(width: 40)
+                                .textFieldStyle(.roundedBorder)
+                            }
+                        }
+                    }
+                }
             }
 
             SettingsCard(title: "Curated Studio Presets") {
@@ -316,38 +415,36 @@ struct SettingsView: View {
 
             SettingsCard(title: "Highlight Design & Craft") {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Style")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(.secondary)
-                            Picker("Style", selection: Binding(
-                                get: { controller.settings.halo.visualStyle },
-                                set: { val in controller.updateSettings { $0.halo.visualStyle = val } }
-                            )) {
-                                ForEach(HaloVisualStyle.allCases) { style in
-                                    Text(style.displayName).tag(style)
-                                }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Style")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
+                        Picker("Style", selection: Binding(
+                            get: { controller.settings.halo.visualStyle },
+                            set: { val in controller.updateSettings { $0.halo.visualStyle = val } }
+                        )) {
+                            ForEach(HaloVisualStyle.allCases) { style in
+                                Text(style.displayName).tag(style)
                             }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
                         }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Shape")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(.secondary)
-                            Picker("Shape", selection: Binding(
-                                get: { controller.settings.halo.shape },
-                                set: { val in controller.updateSettings { $0.halo.shape = val } }
-                            )) {
-                                ForEach(HaloShape.allCases) { shape in
-                                    Text(shape.displayName).tag(shape)
-                                }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Shape")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
+                        Picker("Shape", selection: Binding(
+                            get: { controller.settings.halo.shape },
+                            set: { val in controller.updateSettings { $0.halo.shape = val } }
+                        )) {
+                            ForEach(HaloShape.allCases) { shape in
+                                Text(shape.displayName).tag(shape)
                             }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
                         }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
 
                     LabeledSliderRow(
@@ -664,6 +761,44 @@ struct SettingsView: View {
                         get: { controller.settings.annotation.showTextPlaceholder },
                         set: { val in controller.updateSettings { $0.annotation.showTextPlaceholder = val } }
                     ))
+                }
+            }
+
+            SettingsCard(title: "Trackpad Touch Drawing (No Click Required)") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle("Draw directly by touching trackpad with 1 finger", isOn: Binding(
+                        get: { controller.settings.annotation.touchDrawEnabled },
+                        set: { val in controller.updateSettings { $0.annotation.touchDrawEnabled = val } }
+                    ))
+
+                    if controller.settings.annotation.touchDrawEnabled {
+                        Picker("Trackpad Mode", selection: Binding(
+                            get: { controller.settings.annotation.trackpadDrawMode },
+                            set: { val in controller.updateSettings { $0.annotation.trackpadDrawMode = val } }
+                        )) {
+                            ForEach(TrackpadDrawMode.allCases) { mode in
+                                Text(mode.displayName).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+
+                        Text(controller.settings.annotation.trackpadDrawMode.subtitle)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+
+                        if controller.settings.annotation.trackpadDrawMode == .tabletSurface {
+                            LabeledSliderRow(
+                                title: "Tablet Area Size",
+                                valueText: "\(Int(controller.settings.annotation.tabletRegionScale * 100))%",
+                                value: Binding(
+                                    get: { controller.settings.annotation.tabletRegionScale },
+                                    set: { val in controller.updateSettings { $0.annotation.tabletRegionScale = val } }
+                                ),
+                                range: 0.25...0.85,
+                                step: 0.05
+                            )
+                        }
+                    }
                 }
             }
 

@@ -220,6 +220,30 @@ struct MenuBarPopoverView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
+            // Quick Fun Pointer Strip (crisp outline SF Symbols)
+            HStack(spacing: 4) {
+                ForEach(FunPointerStyle.allCases) { style in
+                    let isSelected = controller.settings.halo.funPointer == style
+                    Button {
+                        controller.updateSettings { $0.halo.funPointer = style }
+                    } label: {
+                        Image(systemName: style.symbolName)
+                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                            .foregroundColor(isSelected ? .accentColor : .primary.opacity(0.78))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 26)
+                            .background(isSelected ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.055))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.2)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .help(style.displayName)
+                }
+            }
+
             // One-click curated visual presets
             HStack(spacing: 8) {
                 ForEach(HaloPreset.curated) { preset in

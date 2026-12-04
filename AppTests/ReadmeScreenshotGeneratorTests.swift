@@ -93,6 +93,14 @@ final class ReadmeScreenshotGeneratorTests: XCTestCase {
             to: outDir.appendingPathComponent("settings-shortcuts.png")
         )
 
+        // 6. Fun Pointer Showcase Sheet (all illustrated pointers at 2x Retina)
+        try capture(
+            view: FunPointerContactSheetView(),
+            size: CGSize(width: 960, height: 420),
+            appearance: .darkAqua,
+            to: outDir.appendingPathComponent("fun-pointers.png")
+        )
+
         print("README_IMAGES_DIR=\(outDir.path)")
     }
 
@@ -389,5 +397,62 @@ private struct ReadmeHeroShowcaseView: View {
         .background(Color.black.opacity(0.55))
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(tint.opacity(0.45), lineWidth: 1))
+    }
+}
+
+private struct FunPointerContactSheetView: View {
+    private let styles: [FunPointerStyle] = [.handStick, .rubberDuck, .magicWand, .catPaw, .laserWand, .rocket]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.08, green: 0.09, blue: 0.14),
+                    Color(red: 0.13, green: 0.14, blue: 0.21)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            VStack(spacing: 16) {
+                Text("Fun Pointer Mode — 120 Hz Retina Pointers")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.white.opacity(0.92))
+
+                HStack(spacing: 14) {
+                    ForEach(styles) { style in
+                        VStack(spacing: 10) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Color.white.opacity(0.06))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                                    )
+                                if let sprite = FunPointerRenderer.makeSprite(
+                                    style: style,
+                                    scaleFactor: 0.85,
+                                    showStick: true,
+                                    accentColor: .coral,
+                                    customEmoji: "🦆",
+                                    backingScale: 2.0
+                                ) {
+                                    Image(nsImage: NSImage(cgImage: sprite.image, size: sprite.logicalSize))
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .padding(10)
+                                }
+                            }
+                            .frame(width: 138, height: 240)
+
+                            Text(style.displayName)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
+                        }
+                    }
+                }
+            }
+            .padding(24)
+        }
     }
 }
